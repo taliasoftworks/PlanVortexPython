@@ -471,11 +471,21 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Only `name` is read. Any other property is ignored.",
+                "description": "Only `name` and, on `discord`, `comments_settings` are read. Any other property is ignored.",
                 "properties": {
                   "name": {
                     "type": "string",
                     "description": "Display name for the connected account inside PlanVortex. It does not rename anything on the social network. If omitted, the current name is kept."
+                  },
+                  "comments_settings": {
+                    "type": "object",
+                    "description": "What goes into this account's comment inbox. Only `discord` uses it: on any other network it is ignored, and the account comes back without it.",
+                    "properties": {
+                      "all_channel_messages": {
+                        "type": "boolean",
+                        "description": "Discord only. `false` (the default): the inbox gets what is addressed to the brand, that is, replies to your posts in the channel and mentions of your bot. `true`: it gets every message a person writes in the channel, which is meant for a support or questions channel where nobody mentions the bot. Turning it off later keeps what already came in."
+                      }
+                    }
                   }
                 }
               },
@@ -484,6 +494,14 @@
                   "summary": "Rename the connected account",
                   "value": {
                     "name": "Client X - Instagram"
+                  }
+                },
+                "discord_channel": {
+                  "summary": "Bring in everything written in a Discord channel",
+                  "value": {
+                    "comments_settings": {
+                      "all_channel_messages": true
+                    }
                   }
                 }
               }
@@ -5221,7 +5239,7 @@
           "comments"
         ],
         "summary": "The thread of an account, read live",
-        "description": "The twin of the publication endpoint, for networks whose comments **do not hang off a publication of yours**.\n\nToday that is Google Business: a review hangs off the **listing**, so the account has no publication to ask about. Its `publication_external_id` is the listing itself (`locations/{id}`) and `id_publication` is always absent.\n\nSame reconciliation, same permissions, same shape of response as the publication thread. Pick between the two by looking at the comment: if it has an `id_publication`, use that one; if it does not, use this.\n\nOne behaviour differs underneath, and it matters if you are reasoning about deletions: **reviews are exempt from the deletion sweep**. Google's review listing cannot be ordered by creation date (only by last update or by rating), so the rule that says \"newer than the oldest row on this page and missing from it means it is gone\" does not hold, and applying it would empty most of a busy listing's inbox in one pass. The trade is deliberate: a review Google removes may linger, which is rare, rather than good rows disappearing, which is not recoverable.\n\nRequires the `comments:read` permission (`client_organization_comments:read` for apps) and a paid plan.",
+        "description": "The twin of the publication endpoint, for networks whose comments **do not hang off a publication of yours**.\n\nThere are two. On **Google Business** a review hangs off the **listing**, so the account has no publication to ask about: its `publication_external_id` is the listing itself (`locations/{id}`) and `id_publication` is always absent. On **Discord** this is what people tell the brand in the channel itself, outside the threads of your posts: `publication_external_id` is the id of the channel, and `id_publication` is there when the message answers one of your posts.\n\nSame reconciliation, same permissions, same shape of response as the publication thread. Pick between the two by looking at the comment: if it hangs off a publication of yours (its `publication_external_id` is that publication's `external_identifier`), use that one; if it does not, use this.\n\nOne behaviour differs underneath, and it matters if you are reasoning about deletions: **reviews are exempt from the deletion sweep**. Google's review listing cannot be ordered by creation date (only by last update or by rating), so the rule that says \"newer than the oldest row on this page and missing from it means it is gone\" does not hold, and applying it would empty most of a busy listing's inbox in one pass. The trade is deliberate: a review Google removes may linger, which is rare, rather than good rows disappearing, which is not recoverable.\n\nRequires the `comments:read` permission (`client_organization_comments:read` for apps) and a paid plan.",
         "operationId": "getAccountComments",
         "x-planvortex-identity": [
           "current_user",
@@ -5359,7 +5377,7 @@
           "comments"
         ],
         "summary": "The replies to a comment, read live",
-        "description": "Second level, read against the network like the thread — and, on X, charged the same way.\n\nYour own replies written in the last few minutes are injected into the first page even when the network does not list them yet: networks index what you just wrote with a delay, and without this you would post a reply, refresh, and see nothing.\n\nOn Google Business a review has **at most one** reply — yours — so this returns zero or one row and there is no tree to walk.\n\nRequires the `comments:read` permission (`client_organization_comments:read` for apps) and a paid plan.",
+        "description": "Second level, read against the network like the thread — and, on X, charged the same way.\n\nYour own replies written in the last few minutes are injected into the first page even when the network does not list them yet: networks index what you just wrote with a delay, and without this you would post a reply, refresh, and see nothing.\n\nOn Discord, the replies to a comment from the channel come from PlanVortex's own inbox and not from a live read: your replies go out through a webhook, and Discord does not say which message they answered. The channel is read every five minutes.\n\nOn Google Business a review has **at most one** reply — yours — so this returns zero or one row and there is no tree to walk.\n\nRequires the `comments:read` permission (`client_organization_comments:read` for apps) and a paid plan.",
         "operationId": "getCommentReplies",
         "x-planvortex-identity": [
           "current_user",
@@ -5419,7 +5437,7 @@
           "comments"
         ],
         "summary": "Reply in public",
-        "description": "Posts a **public** reply on the social network. This is not the same as replying privately to whoever commented — that is a Messenger feature and lives in the messaging endpoints.\n\nThe reply is stored immediately, with `author.is_own: true`, without waiting for the network to index it, and the comment it answers is left `replied: true` and `read: true` with `our_reply_external_id` pointing at it.\n\n**On Google Business this is an upsert.** A review has at most one reply, so replying again does not add a second one: it replaces the text of the one that is there, and the stored row is updated in place. Label your button accordingly — \"reply\" the first time, \"edit reply\" afterwards.\n\nThe text is validated against that network's limit before anything is sent (`comment_characters` in `GET /social_limits`); an empty or over-long text returns error `948` with the limit in `data.max`.\n\n**On X this costs credits**: 15, or 200 if the text contains a link, charged only on success.\n\n**On `telegram` the reply is signed by the PlanVortex bot**, not by the channel. It is written in the channel's linked discussion group, which is where Telegram keeps the comments on a channel post — and a channel with no discussion group has no comments at all, which is error 965. Publishing is not affected: a channel post is signed by the channel.\n\nRequires the `comments:create` permission (`client_organization_comments:create` for apps) and a paid plan.",
+        "description": "Posts a **public** reply on the social network. This is not the same as replying privately to whoever commented — that is a Messenger feature and lives in the messaging endpoints.\n\nThe reply is stored immediately, with `author.is_own: true`, without waiting for the network to index it, and the comment it answers is left `replied: true` and `read: true` with `our_reply_external_id` pointing at it.\n\n**On Google Business this is an upsert.** A review has at most one reply, so replying again does not add a second one: it replaces the text of the one that is there, and the stored row is updated in place. Label your button accordingly — \"reply\" the first time, \"edit reply\" afterwards.\n\nThe text is validated against that network's limit before anything is sent (`comment_characters` in `GET /social_limits`); an empty or over-long text returns error `948` with the limit in `data.max`.\n\n**On X this costs credits**: 15, or 200 if the text contains a link, charged only on success.\n\n**On `discord` the reply goes where the comment is.** To a comment in a thread, inside the thread. To a comment from the channel, in the channel and mentioning its author, who is the only person notified.\n\n**On `telegram` the reply is signed by the PlanVortex bot**, not by the channel. It is written in the channel's linked discussion group, which is where Telegram keeps the comments on a channel post — and a channel with no discussion group has no comments at all, which is error 965. Publishing is not affected: a channel post is signed by the channel.\n\nRequires the `comments:create` permission (`client_organization_comments:create` for apps) and a paid plan.",
         "operationId": "replyComment",
         "x-planvortex-identity": [
           "current_user",
@@ -13139,6 +13157,16 @@
             "format": "date-time",
             "description": "When the collector will read this account's comments again. Only on the networks whose comments hang off the account and not off a publication — today, `google_business`, whose reviews belong to the listing."
           },
+          "comments_settings": {
+            "type": "object",
+            "description": "What goes into this account's comment inbox. Only `discord` uses it, and its absence means the defaults.",
+            "properties": {
+              "all_channel_messages": {
+                "type": "boolean",
+                "description": "Discord only. `false` (the default): the inbox gets what is addressed to the brand, that is, replies to your posts in the channel and mentions of your bot. `true`: it gets every message a person writes in the channel, which is meant for a support or questions channel where nobody mentions the bot. Turning it off later keeps what already came in."
+              }
+            }
+          },
           "private_message_link": {
             "type": "string",
             "description": "A link that opens a private chat with this account (`m.me`, `ig.me`, `wa.me`). Absent on every other network."
@@ -15542,11 +15570,11 @@
                 "$ref": "#/components/schemas/Publication"
               }
             ],
-            "description": "**Your** publication, when there is one — and there often is not: a video uploaded to the channel by hand, a post that predates PlanVortex, and every Google Business review have comments with no publication of ours behind them. What always identifies the target is `publication_external_id`.\n\nSame asymmetry as `id_account`: the inbox listing resolves it into the whole publication, every other operation returns the identifier as a string."
+            "description": "**Your** publication, when there is one — and there often is not: a video uploaded to the channel by hand, a post that predates PlanVortex, and every Google Business review have comments with no publication of ours behind them. What always identifies the target is `publication_external_id`.\n\nOn Discord, a comment written in the channel itself hangs off the channel and not off this publication: here it says which of your posts it answers.\n\nSame asymmetry as `id_account`: the inbox listing resolves it into the whole publication, every other operation returns the identifier as a string."
           },
           "publication_external_id": {
             "type": "string",
-            "description": "What the comment hangs off, on the network: the post/video id in most networks, the **listing** (`locations/{id}`) for a Google Business review, and the published message's id on Telegram — where the thread that holds the comments *is* the forwarded post."
+            "description": "What the comment hangs off, on the network: the post/video id in most networks, the **listing** (`locations/{id}`) for a Google Business review, the **channel** for what is written in a Discord channel outside the threads of your posts, and the published message's id on Telegram — where the thread that holds the comments *is* the forwarded post."
           },
           "external_id": {
             "type": "string",

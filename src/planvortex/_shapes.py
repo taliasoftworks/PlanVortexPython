@@ -141,13 +141,19 @@ class OrganizationUse(TypedDict):
 # =================================================================================================
 
 
-class AccountUpdate(TypedDict):
-    """The only thing a connected account lets you change: the name it is shown under.
+class AccountCommentsSettings(TypedDict):
+    """What goes into an account's comment inbox. Only Discord uses it; elsewhere it is ignored."""
 
-    It renames nothing on the social network.
+    all_channel_messages: NotRequired[bool]
+
+
+class AccountUpdate(TypedDict):
+    """What a connected account lets you change: the name it is shown under (it renames nothing on
+    the social network) and, on Discord, what is brought in from the channel.
     """
 
     name: NotRequired[str]
+    comments_settings: NotRequired[AccountCommentsSettings]
 
 
 class RedirectAuthorization(TypedDict):
@@ -561,6 +567,7 @@ class PublicationsSummaryResult(DashboardPublicationsSummary):
 
 
 __all__ = [
+    "AccountCommentsSettings",
     "AccountConnectResponse",
     "AccountUpdate",
     "AiPlanRegenerateResult",

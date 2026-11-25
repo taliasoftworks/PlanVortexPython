@@ -18,6 +18,17 @@ else:  # pragma: no cover - la rama la elige el interprete, no un test
     from typing_extensions import NotRequired, TypedDict
 
 
+class CommentsSettings(TypedDict):
+    """
+    What goes into this account's comment inbox. Only `discord` uses it, and its absence means the defaults.
+    """
+
+    all_channel_messages: NotRequired[bool]
+    """
+    Discord only. `false` (the default): the inbox gets what is addressed to the brand, that is, replies to your posts in the channel and mentions of your bot. `true`: it gets every message a person writes in the channel, which is meant for a support or questions channel where nobody mentions the bot. Turning it off later keeps what already came in.
+    """
+
+
 class TiktokBusiness(TypedDict):
     """
     `tiktok` only, and only once somebody has turned comments on for this account in the PlanVortex dashboard. Absent means comments were never turned on: the account publishes, and every comment endpoint answers `2600`. It cannot be turned on through the API, because TikTok sends that authorization back to the dashboard and nowhere else.
@@ -2677,6 +2688,10 @@ class Account(TypedDict):
     """
     When the collector will read this account's comments again. Only on the networks whose comments hang off the account and not off a publication — today, `google_business`, whose reviews belong to the listing.
     """
+    comments_settings: NotRequired[CommentsSettings]
+    """
+    What goes into this account's comment inbox. Only `discord` uses it, and its absence means the defaults.
+    """
     private_message_link: NotRequired[str]
     """
     A link that opens a private chat with this account (`m.me`, `ig.me`, `wa.me`). Absent on every other network.
@@ -4093,11 +4108,13 @@ class CommentsComment(TypedDict):
     """
     **Your** publication, when there is one — and there often is not: a video uploaded to the channel by hand, a post that predates PlanVortex, and every Google Business review have comments with no publication of ours behind them. What always identifies the target is `publication_external_id`.
 
+    On Discord, a comment written in the channel itself hangs off the channel and not off this publication: here it says which of your posts it answers.
+
     Same asymmetry as `id_account`: the inbox listing resolves it into the whole publication, every other operation returns the identifier as a string.
     """
     publication_external_id: str
     """
-    What the comment hangs off, on the network: the post/video id in most networks, the **listing** (`locations/{id}`) for a Google Business review, and the published message's id on Telegram — where the thread that holds the comments *is* the forwarded post.
+    What the comment hangs off, on the network: the post/video id in most networks, the **listing** (`locations/{id}`) for a Google Business review, the **channel** for what is written in a Discord channel outside the threads of your posts, and the published message's id on Telegram — where the thread that holds the comments *is* the forwarded post.
     """
     external_id: str
     """

@@ -513,7 +513,12 @@ be added together.
 """
 
 AccountUpdate: TypeAlias = _shapes.AccountUpdate
-"""The only thing a connected account lets you change: the name it is shown under here."""
+"""What a connected account lets you change: the name it is shown under here and, on Discord, what
+is brought in from the channel (``comments_settings``)."""
+
+AccountCommentsSettings: TypeAlias = _shapes.AccountCommentsSettings
+"""What goes into an account's comment inbox. Discord only: ``all_channel_messages`` brings in every
+message people write in the channel, and not just what is addressed to the brand."""
 
 PersistentMenu: TypeAlias = _models.AccountsPersistentMenu
 """The chat's fixed menu, in Meta's format. Only the networks with messaging have one."""
@@ -670,7 +675,9 @@ overwrites what was stored. THREE THINGS SURPRISE PEOPLE:
 - **``id_publication`` is missing** when the comment does not hang off a publication of ours, and
   that is not rare: a Google Business review hangs off the LISTING (there ``publication_external_id``
   is ``locations/{id}``), and a video uploaded by hand or a post older than PlanVortex also get
-  comments. What always identifies the target is ``publication_external_id``.
+  comments. What always identifies the target is ``publication_external_id``. On Discord it can be
+  the other way round: what is written in the channel itself hangs off the CHANNEL, and there
+  ``id_publication``, when present, says which post it answers.
 - **``id_account`` and ``id_publication`` change shape depending on the operation**: the inbox
   returns them populated and everything else — the live threads, the reply, the update — returns
   them as strings. Same asymmetry as ``Publication["id_account"]`` and covered the same way, with
@@ -1301,6 +1308,7 @@ __all__ = [
     "PUBLISHABLE_NETWORKS",
     "SOCIAL_NETWORKS",
     "Account",
+    "AccountCommentsSettings",
     "AccountMetricNames",
     "AccountMetrics",
     "AccountSelection",

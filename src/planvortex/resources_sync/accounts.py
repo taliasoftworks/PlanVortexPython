@@ -277,8 +277,10 @@ class AccountsResource(Resource):
     def update(
         self, id_organization: str, id_account: str, body: AccountUpdate, *, timeout: float | None = None
     ) -> Account:
-        """Change the name the account is shown under inside PlanVortex. It is the only editable
-        thing, and it renames nothing on the social network.
+        """Change the name the account is shown under inside PlanVortex (it renames nothing on the
+        social network) and, on **Discord**, what is brought in from the channel to the comment
+        inbox: ``comments_settings={"all_channel_messages": True}`` is every message people write;
+        by default, only replies to your posts and mentions of your bot. Any other network ignores it.
         """
         cuenta: Account = self._put_one(
             self._path(id_organization, id_account), "account", body, timeout=timeout

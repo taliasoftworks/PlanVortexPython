@@ -160,10 +160,13 @@ class CommentsResource(Resource):
         """THE THREAD of an ACCOUNT, the twin of the previous one, for the networks whose comments do
         not hang off a publication of ours.
 
-        Today that is Google Business: a review hangs off the LISTING, not off a post, so that
+        There are two. On Google Business a review hangs off the LISTING, not off a post, so that
         account has no publication to call :meth:`thread` with. Careful with ``total``: it is the
         number of REVIEWS, which is not the length of ``comments`` — our replies travel in the same
         array, hanging off the review they answer.
+
+        On Discord it is what people tell the brand in the CHANNEL itself: replies to its posts and
+        mentions of its bot. The threads of the posts are still in :meth:`thread`.
         """
         hilo: CommentThread = self._get(
             f"{self._account_path(id_organization, id_account)}/comments",
