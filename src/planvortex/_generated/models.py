@@ -117,17 +117,20 @@ AccountsMetricList: TypeAlias = list[
         "profile_links_taps",
         "website_clicks",
         "profile_views",
-        "paidFollowers",
         "organicFollowerGain",
-        "careersPageBannerPromoClicks",
-        "careersPagePromoLinksClicks",
-        "careersPageEmployeesClicks",
-        "careersPageJobsClicks",
-        "careersPageViewsUnique",
-        "careersPageViews",
-        "overviewPageViewsUnique",
-        "overviewPageViews",
+        "paidFollowers",
+        "impressionCount",
+        "uniqueImpressionsCount",
+        "clickCount",
+        "likeCount",
+        "commentCount",
+        "shareCount",
         "allPageViews",
+        "allPageViewsUnique",
+        "overviewPageViews",
+        "overviewPageViewsUnique",
+        "customButtonClicks",
+        "careersPageViews",
         "follows",
         "share",
         "views",
@@ -138,7 +141,11 @@ AccountsMetricList: TypeAlias = list[
 class Stat(TypedDict):
     date: str
     """
-    First measurement of the group, which is what dates the row.
+    First measurement of the group: the moment its first measured day ENDED, so the midnight after it. To place the row on a chart use `period`.
+    """
+    period: NotRequired[str]
+    """
+    The day, month or year that was measured, matching `group`: `2026-11-24`, `2026-11` or `2026`.
     """
     name: str
     """
@@ -149,9 +156,13 @@ class Stat(TypedDict):
     The group's ordinal: day of the year, month, or year, matching `group`.
     """
     group: Literal["day", "month", "year"]
+    aggregation: NotRequired[Literal["sum", "last"]]
+    """
+    How the days of the group were put together. `sum` for what happens every day (impressions, page views, followers gained). `last` for a running total (followers): adding up thirty snapshots of 15 followers would say 450.
+    """
     value: float
     """
-    Sum of the measurements in the group.
+    The value of the group, already put together as `aggregation` says. Rows with `sum` can be added up across groups; rows with `last` cannot.
     """
 
 
@@ -617,7 +628,9 @@ class AppsClientApp(TypedDict):
 
     **The body is an array of changes, not a single object**, and it carries two signature headers computed with this app's secret over the **raw** body: `x-hub-signature` (`sha1=<hex>`) and `x-hub-signature-256` (`sha256=<hex>`). Verify against the bytes you received — parsing the JSON and re-serialising it changes them and the signature will not match.
 
-    The events delivered today are `new_account`, `change_state_account`, `messages`, `messaging_postbacks`, `messaging_seen`, `messaging_error`, `message_echoes`, `comments`, `integration_error`, `ai_plan_generated` and `ai_plan_failed`. The payload is documented in the `comments` specification. **Every** app of the client that has a `webhook_url` receives every event, not only the app whose call caused it: with two apps, each event arrives twice. Delivery is best effort: PlanVortex does not retry a webhook that fails.
+    The events delivered today are `new_account`, `change_state_account`, `publication_published`, `publication_failed`, `messages`, `messaging_postbacks`, `messaging_seen`, `messaging_error`, `message_echoes`, `comments`, `integration_error`, `ai_plan_generated` and `ai_plan_failed`. Messages and comments are only sent on an active paid plan. The payload is documented in the `comments` specification.
+
+    Your endpoint has to answer a 2xx within 10 seconds, and redirects are not followed. The dashboard can send a signed test of any event to this URL («Test webhook», with `test: true` in the change) and lists the app's recent deliveries. **Every** app of the client that has a `webhook_url` receives every event, not only the app whose call caused it: with two apps, each event arrives twice. Delivery is best effort: PlanVortex does not retry a webhook that fails.
     """
     creation_date: str
     deleted: bool
@@ -650,7 +663,7 @@ class AppsClientAppInput(TypedDict):
     """
     webhook_url: NotRequired[str]
     """
-    Where PlanVortex posts events. Has to be a valid URL (error 535). See `ClientApp.webhook_url` for what arrives and how it is signed.
+    Where PlanVortex posts events. It must be an `https://` URL that points to a public address (error 535, with the reason in `data.reason`): `localhost`, a private IP or a name without a domain are refused. Send `null` or `""` to remove it. See `ClientApp.webhook_url` for what arrives and how it is signed.
     """
 
 
@@ -1037,6 +1050,19 @@ class CommentsIntegrationWebhookChange(TypedDict):
     """
     PlanVortex error code saying what went wrong. Integration codes live in the 2200-2299 range.
     """
+    test: NotRequired[bool]
+    """
+    Only present on a **test** delivery, sent with the «Test webhook» button of the dashboard. A real event never carries it. A test also carries the header `x-planvortex-test: 1`, and its ids are made up except `id_organization`, which is a real organization of yours.
+    """
+
+
+class CommentsPublicationWebhookError(TypedDict):
+    """
+    Why a publication failed: the first entry of its `publication_errors`, without its `data`. The `code` is from the PlanVortex error catalogue.
+    """
+
+    code: int
+    message: str
 
 
 class CommentsSocialCapabilities(TypedDict):
@@ -3102,6 +3128,44 @@ class CommentsAiPlanWebhookChange(TypedDict):
     """
     Only on `ai_plan_failed`: why the plan failed, the same `code` and `message` as `AiPlan.error`. Its `data` does not travel here; read the plan for it.
     """
+    test: NotRequired[bool]
+    """
+    Only present on a **test** delivery, sent with the «Test webhook» button of the dashboard. A real event never carries it. A test also carries the header `x-planvortex-test: 1`, and its ids are made up except `id_organization`, which is a real organization of yours.
+    """
+
+
+class CommentsPublicationWebhookChange(TypedDict):
+    """
+    One change in the array PlanVortex posts to your app's `webhook_url`, when a **publication finished**: `publication_published` when it went out to the network, `publication_failed` when it ended in `withErrors`.
+
+    It carries ids, the state and, on failure, the first error. Read the publication itself with `GET /organizations/{id_organization}/publish/{id_publication}`, which stays the source of truth if a delivery is lost.
+    """
+
+    field: Literal["publication_published", "publication_failed"]
+    id_publication: str
+    id_organization: str
+    id_account: str
+    social_network: SocialNetwork
+    state: Literal["sended", "withErrors"]
+    """
+    `sended` when it went out, `withErrors` when it failed.
+    """
+    external_identifier: NotRequired[str]
+    """
+    Only in `publication_published`: the publication's id on the network.
+    """
+    publish_date: NotRequired[str]
+    """
+    Only in `publication_published`: when it went out.
+    """
+    error: NotRequired[CommentsPublicationWebhookError]
+    """
+    Only in `publication_failed`: the first entry of `publication_errors`, without its `data`.
+    """
+    test: NotRequired[bool]
+    """
+    Only present on a **test** delivery, sent with the «Test webhook» button of the dashboard. A real event never carries it. A test also carries the header `x-planvortex-test: 1`, and its ids are made up except `id_organization`, which is a real organization of yours.
+    """
 
 
 class Contact(TypedDict):
@@ -4343,7 +4407,7 @@ class CommentsWebhookChange(TypedDict):
     """
     One change in the array PlanVortex posts to your app's `webhook_url`, when the change concerns a social **account**.
 
-    An integration that stopped working has a shape of its own (`IntegrationWebhookChange`), and so does an AI plan that finished (`AiPlanWebhookChange`). One delivery can mix them. Switch on `field`, and ignore what you do not handle.
+    A publication that finished has a shape of its own (`PublicationWebhookChange`), and so do an integration that stopped working (`IntegrationWebhookChange`) and an AI plan that finished (`AiPlanWebhookChange`). One delivery can mix them. Switch on `field`, and ignore what you do not handle.
     """
 
     field: Literal[
@@ -4387,4 +4451,8 @@ class CommentsWebhookChange(TypedDict):
     originalChange: NotRequired[dict[str, Any]]
     """
     The raw payload the social network sent, passed through untouched. Absent on the changes PlanVortex raises itself, such as `new_account`.
+    """
+    test: NotRequired[bool]
+    """
+    Only present on a **test** delivery, sent with the «Test webhook» button of the dashboard. A real event never carries it. A test also carries the header `x-planvortex-test: 1`, and its ids are made up except `id_organization`, which is a real organization of yours.
     """

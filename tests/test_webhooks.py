@@ -33,6 +33,7 @@ from planvortex.webhooks import (
     IntegrationErrorChange,
     MessageChange,
     MessageEchoChange,
+    PublicationChange,
     UnknownWebhookChange,
     WebhookBodyError,
     WebhookChange,
@@ -44,6 +45,8 @@ from planvortex.webhooks import (
     is_integration_error_change,
     is_message_change,
     is_message_echo_change,
+    is_publication_change,
+    is_test_change,
     parse_webhook_body,
     verify_webhook_signature,
 )
@@ -433,6 +436,7 @@ def test_los_dos_finales_de_un_plan_llegan_firmados_y_se_estrechan() -> None:
 
 TIPOS = (
     AccountStateChange,
+    PublicationChange,
     MessageChange,
     CommentChange,
     IntegrationErrorChange,
@@ -454,9 +458,11 @@ def test_lo_que_puede_faltar_de_verdad_esta_declarado_opcional() -> None:
     assert "originalChange" in AccountStateChange.__optional_keys__
     assert MessageChange.__optional_keys__ >= {"messageObj", "id_contact", "originalChange"}
     assert CommentChange.__optional_keys__ >= {"commentObj", "originalChange"}
-    assert IntegrationErrorChange.__optional_keys__ == frozenset()
+    # `test` solo viene en las pruebas que se mandan desde el panel (28-11-2026)
+    assert IntegrationErrorChange.__optional_keys__ == frozenset({"test"})
     # El error del plan solo viene cuando fallo: en uno generado no esta.
-    assert AiPlanChange.__optional_keys__ == frozenset({"error"})
+    assert AiPlanChange.__optional_keys__ == frozenset({"error", "test"})
+    assert PublicationChange.__optional_keys__ >= {"external_identifier", "publish_date", "error", "test"}
 
 
 # ============================================================== paridad contra el OpenAPI
@@ -467,6 +473,7 @@ ESQUEMAS: dict[str, Any] = SPEC["components"]["schemas"]
 CUENTA_SPEC: dict[str, Any] = ESQUEMAS["CommentsWebhookChange"]
 INTEGRACION_SPEC: dict[str, Any] = ESQUEMAS["CommentsIntegrationWebhookChange"]
 PLAN_SPEC: dict[str, Any] = ESQUEMAS["CommentsAiPlanWebhookChange"]
+PUBLICACION_SPEC: dict[str, Any] = ESQUEMAS["CommentsPublicationWebhookChange"]
 
 
 def _claves(tipo: Any) -> frozenset[str]:
@@ -479,6 +486,7 @@ def test_la_lista_de_eventos_es_la_del_spec_en_las_dos_direcciones() -> None:
     """
     del_spec = (
         tuple(CUENTA_SPEC["properties"]["field"]["enum"])
+        + tuple(PUBLICACION_SPEC["properties"]["field"]["enum"])
         + tuple(INTEGRACION_SPEC["properties"]["field"]["enum"])
         + tuple(PLAN_SPEC["properties"]["field"]["enum"])
     )
@@ -540,3 +548,54 @@ def test_el_spec_sigue_documentando_la_entrega_como_un_array() -> None:
 
     assert isinstance(cuerpo["example"], list)
     assert cuerpo["schema"]["type"] == "array"
+
+
+# ======================================================= Publicaciones y pruebas (28-11-2026)
+
+
+def test_los_dos_finales_de_una_publicacion_se_estrechan() -> None:
+    publicada: WebhookChange = cast(
+        "WebhookChange",
+        {
+            "field": "publication_published",
+            "id_publication": "6748c2a1f0e4b7a91c3d5e20",
+            "id_organization": "6748c2a1f0e4b7a91c3d5e10",
+            "id_account": "6748c2a1f0e4b7a91c3d5e11",
+            "social_network": "instagram",
+            "state": "sended",
+            "external_identifier": "17890000000000000",
+        },
+    )
+    fallida: WebhookChange = cast(
+        "WebhookChange",
+        {
+            "field": "publication_failed",
+            "id_publication": "6748c2a1f0e4b7a91c3d5e21",
+            "id_organization": "6748c2a1f0e4b7a91c3d5e10",
+            "id_account": "6748c2a1f0e4b7a91c3d5e11",
+            "social_network": "facebook",
+            "state": "withErrors",
+            "error": {"code": 919, "message": "Error publicando"},
+        },
+    )
+    assert is_publication_change(publicada)
+    assert is_publication_change(fallida)
+    assert not is_account_state_change(publicada)
+    if is_publication_change(fallida):
+        assert fallida["error"]["code"] == 919
+    assert not is_test_change(publicada)
+
+
+def test_una_prueba_del_panel_se_reconoce() -> None:
+    prueba: WebhookChange = cast(
+        "WebhookChange",
+        {
+            "field": "new_account",
+            "id_account": "a",
+            "id_organization": "o",
+            "social_network": "instagram",
+            "test": True,
+        },
+    )
+    assert is_test_change(prueba)
+    assert is_account_state_change(prueba)

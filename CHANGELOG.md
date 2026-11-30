@@ -6,6 +6,23 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-11-28
+
+### Added
+
+- **`publication_published` and `publication_failed` webhooks**, typed as `PublicationChange` and
+  narrowed with `is_publication_change()`. They arrive when a publication finishes: published on
+  the spot, scheduled or retried. `external_identifier` is set when it went out, `error` when it
+  failed.
+- **`is_test_change()`** and `test` on every change: a test sent from «Test webhook» in the
+  dashboard carries `test: True` (and the `x-planvortex-test: 1` header). It is signed like a real
+  event, so `handle_webhook_request` verifies it the same way.
+
+### Changed
+
+- `comments` now also arrives for YouTube, LinkedIn, X, Discord, Bluesky, Threads and Google
+  Business, when PlanVortex reads them. No code change is needed to receive them.
+
 ## [0.22.0] - 2026-11-25
 
 ### Added

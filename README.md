@@ -372,6 +372,11 @@ Narrow with the predicates — `is_account_state_change`, `is_message_change`, `
 `is_integration_error_change`, `is_ai_plan_change` — and let anything else fall through: **the event list grows**, and a
 `field` this release has never heard of is not an error.
 
+**A publication tells you when it is done, too.** `publication_published` and `publication_failed`
+arrive when a publication goes out or fails (on the spot, scheduled or retried); narrow them with
+`is_publication_change`. A test sent from «Test webhook» in the dashboard carries `test: True`:
+`is_test_change` tells it from a real event.
+
 **PlanVortex does not retry a failed delivery.** A 500 of yours loses the event, so if your work is
 slow, queue it and answer — and use `pv.comments.list` / `pv.messages.list` to catch up on anything
 you missed.

@@ -77,6 +77,8 @@ WebhookAlgorithm: TypeAlias = Literal["sha1", "sha256"]
 WEBHOOK_EVENTS: tuple[str, ...] = (
     "new_account",
     "change_state_account",
+    "publication_published",
+    "publication_failed",
     "messages",
     "messaging_postbacks",
     "messaging_seen",
@@ -112,6 +114,8 @@ class AccountWebhookChangeBase(TypedDict):
 
     Absent on the ones PlanVortex raises by itself, such as ``new_account``.
     """
+    test: NotRequired[bool]
+    """Only on a test sent from «Test webhook» in the dashboard. See :func:`is_test_change`."""
 
 
 class AccountStateChange(AccountWebhookChangeBase):
@@ -165,9 +169,9 @@ class CommentChange(AccountWebhookChangeBase):
     **Meta repeats deliveries.** The same comment can arrive more than once; deduplicate on
     ``commentObj["external_id"]``.
 
-    Only Facebook and Instagram arrive this way, because Meta pushes them. YouTube, LinkedIn, Google
-    Business and X have no comment webhook and are polled by a background job, so those show up in
-    ``pv.comments.list`` within hours rather than instantly.
+    Every network with comments sends it. Facebook, Instagram, TikTok and Telegram push them, so they
+    arrive within seconds or minutes. YouTube, LinkedIn, X, Discord, Bluesky, Threads and Google
+    Business are read by a background job, so their comments arrive when that job finds them.
     """
 
     field: Literal["comments"]
@@ -189,6 +193,37 @@ class IntegrationErrorChange(TypedDict):
     """``google_drive`` or ``rss`` today. **This list grows**: treat it as an open enumeration."""
     error_code: int
     """The PlanVortex code saying what went wrong. Integration codes live in the 2200-2299 range."""
+    test: NotRequired[bool]
+    """See :func:`is_test_change`."""
+
+
+class PublicationFailure(TypedDict):
+    """Why a publication failed: the first of its ``publication_errors``, without its ``data``."""
+
+    code: int
+    message: str
+
+
+class PublicationChange(AccountWebhookChangeBase):
+    """A publication FINISHED: it went out to the network (``publication_published``) or it ended in
+    ``withErrors`` (``publication_failed``).
+
+    It arrives for publications published on the spot, scheduled ones when their time comes and
+    retries, so you no longer need to poll a scheduled publication to know whether it went out. A
+    reel the network is still processing sends nothing until it is resolved. It carries ids, the
+    state and, on failure, the first error; the text and the files are in ``pv.publications.get``.
+    """
+
+    field: Literal["publication_published", "publication_failed"]
+    id_publication: str
+    state: Literal["sended", "withErrors"]
+    """``sended`` when it went out, ``withErrors`` when it failed. It always matches ``field``."""
+    external_identifier: NotRequired[str]
+    """Only on ``publication_published``: the publication's id on the network."""
+    publish_date: NotRequired[str]
+    """Only on ``publication_published``: when it went out."""
+    error: NotRequired[PublicationFailure]
+    """Only on ``publication_failed``."""
 
 
 class AiPlanFailure(TypedDict):
@@ -232,6 +267,8 @@ class AiPlanChange(TypedDict):
     """**How many** notices the plan has, not the notices: those are in the plan. It is still usable."""
     error: NotRequired[AiPlanFailure]
     """Only on ``ai_plan_failed``."""
+    test: NotRequired[bool]
+    """See :func:`is_test_change`."""
 
 
 class UnknownWebhookChange(TypedDict):
@@ -247,6 +284,7 @@ class UnknownWebhookChange(TypedDict):
 
 WebhookChange: TypeAlias = (
     AccountStateChange
+    | PublicationChange
     | MessageChange
     | MessageEchoChange
     | CommentChange
@@ -265,6 +303,21 @@ friends — are what narrows for real, and they are the recommended way.
 _ACCOUNT_STATE_EVENTS = frozenset({"new_account", "change_state_account"})
 _MESSAGE_EVENTS = frozenset({"messages", "messaging_postbacks", "messaging_seen", "messaging_error"})
 _AI_PLAN_EVENTS = frozenset({"ai_plan_generated", "ai_plan_failed"})
+_PUBLICATION_EVENTS = frozenset({"publication_published", "publication_failed"})
+
+
+def is_publication_change(change: WebhookChange) -> TypeGuard[PublicationChange]:
+    """A publication went out or failed. Look at ``field`` (or ``state``) to tell which."""
+    return change["field"] in _PUBLICATION_EVENTS
+
+
+def is_test_change(change: WebhookChange) -> bool:
+    """A test sent from «Test webhook» in the dashboard, not a real event.
+
+    It carries ``test: True`` (and the ``x-planvortex-test: 1`` header), it is signed like a real
+    one and its ids are made up except ``id_organization``. Answer 200 and do nothing else with it.
+    """
+    return change.get("test") is True
 
 
 def is_account_state_change(change: WebhookChange) -> TypeGuard[AccountStateChange]:
@@ -544,6 +597,8 @@ __all__ = [
     "IntegrationErrorChange",
     "MessageChange",
     "MessageEchoChange",
+    "PublicationChange",
+    "PublicationFailure",
     "RawWebhookBody",
     "UnknownWebhookChange",
     "WebhookAlgorithm",
@@ -558,6 +613,8 @@ __all__ = [
     "is_integration_error_change",
     "is_message_change",
     "is_message_echo_change",
+    "is_publication_change",
+    "is_test_change",
     "parse_webhook_body",
     "verify_webhook_signature",
 ]
