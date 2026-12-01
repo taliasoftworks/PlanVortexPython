@@ -107,6 +107,7 @@ class AsyncResource:
         *,
         query: Query | None = None,
         files: Any = None,
+        data: Mapping[str, str] | None = None,
         rewind: Any = None,
         repeatable: bool = True,
         timeout: float | None = None,
@@ -117,6 +118,7 @@ class AsyncResource:
                 path=path,
                 query=query,
                 json=body,
+                data=data,
                 files=files,
                 rewind=rewind,
                 repeatable=repeatable,
@@ -159,16 +161,19 @@ class AsyncResource:
         *,
         query: Query | None = None,
         files: Any = None,
+        data: Mapping[str, str] | None = None,
         rewind: Any = None,
         repeatable: bool = True,
         timeout: float | None = None,
     ) -> Any:
-        """A ``POST`` that answers with a wrapped resource."""
+        """A ``POST`` that answers with a wrapped resource. ``data`` are the text fields that travel
+        next to ``files`` in a multipart."""
         cuerpo: Any = await self._post(
             path,
             body,
             query=query,
             files=files,
+            data=data,
             rewind=rewind,
             repeatable=repeatable,
             timeout=timeout,

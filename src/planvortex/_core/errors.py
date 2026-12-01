@@ -37,7 +37,7 @@ PLANVORTEX_ERROR_RANGES: tuple[ErrorRange, ...] = (
     # 716: la sesion de Bluesky la esta renovando otro proceso. Es temporal, y fuera de familia no
     # habia forma de saber que la respuesta es reintentar.
     ErrorRange(700, 716, "account"),
-    ErrorRange(800, 810, "file"),
+    ErrorRange(800, 812, "file"),
     # El techo sube con el catalogo del servidor, y subir tarde no da un error: da un consejo
     # equivocado. Los codigos de Bluesky, Discord, Telegram y Threads (961-977) y los dos frenos
     # de ritmo de la fase de publicaciones ilimitadas (978, 979) nacieron por encima de 960 y
@@ -146,7 +146,7 @@ class AccountError(PlanVortexError):
 
 
 class FileError(PlanVortexError):
-    """800-810 — files: unsupported format, too large, conversion failed."""
+    """800-812 — files: unsupported format, too large, conversion failed, and the AI mark (811, 812)."""
 
 
 class PublicationError(PlanVortexError):

@@ -12510,7 +12510,7 @@
           "uploads"
         ],
         "summary": "Upload new file",
-        "description": "Upload new file to the received organization",
+        "description": "Upload a new file to the received organization.\n\n**Made with AI.** Send `ai_generated` as `true` to declare it, or `false` to say it is not. Leave it out and the file decides: if its C2PA manifest or IPTC metadata says it was generated or edited with AI, it is stored marked with `source: \"detected\"` (see `AiImageOrigin`). The mark is read before any conversion, and the file is stored as it came.",
         "operationId": "addUpload",
         "x-planvortex-identity": [
           "current_user",
@@ -12539,7 +12539,7 @@
             }
           },
           "400": {
-            "description": "The request failed. The body carries the PlanVortex error code in `code`:\n\n| Code | Meaning |\n| --- | --- |\n| `1101` | Invalid organization |\n| `804` | Max folder size reached per organization |\n| `800` | Invalid image format file, only allow:  JPEG, PNG, BMP, GIF, JPG |\n| `801` | Invalid video format, only mp4 allowed |\n| `802` | Invalid image size, max allowed 5mb |\n| `803` | Invalid video size, max allowed 512mb |\n| `805` | Invalid file type, only allow videos and images |\n| `809` | Only videos con have a thumbnail image |\n| `810` | Thumbnail must be an image |\n| `523` | Invalid application |",
+            "description": "The request failed. The body carries the PlanVortex error code in `code`:\n\n| Code | Meaning |\n| --- | --- |\n| `1101` | Invalid organization |\n| `804` | Max folder size reached per organization |\n| `800` | Invalid image format file, only allow:  JPEG, PNG, BMP, GIF, JPG |\n| `801` | Invalid video format, only mp4 allowed |\n| `802` | Invalid image size, max allowed 5mb |\n| `803` | Invalid video size, max allowed 512mb |\n| `805` | Invalid file type, only allow videos and images |\n| `809` | Only videos con have a thumbnail image |\n| `810` | Thumbnail must be an image |\n| `523` | Invalid application |\n| `812` | Invalid AI declaration: `ai_generated` must be true or false, and `ai_tool` a text of up to 100 characters |",
             "content": {
               "application/json": {
                 "schema": {
@@ -12563,6 +12563,19 @@
                     "type": "string",
                     "format": "binary",
                     "description": "file uploaded as multipart/formdata"
+                  },
+                  "ai_generated": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ],
+                    "description": "Optional. `true`: made or retouched with AI (`source: \"user\"`). `false`: not, even if the file's metadata says otherwise. Absent: the file's metadata decides. Any other value is error `812`, and nothing is stored."
+                  },
+                  "ai_tool": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Optional: the AI tool, for instance `ElevenLabs`. Stored as `ai_generated.tool`."
                   }
                 },
                 "required": [
@@ -12597,7 +12610,7 @@
           "uploads"
         ],
         "summary": "Import files into the library from a connected integration",
-        "description": "Brings files the user picked in the provider (Google Drive's own Picker) into the organization's library. See the Integrations schema for how to connect one and get the picker token.\n\nThe checks run in this order, and the order matters: format first (before touching the network — downloading 180 MB only to reject the format would be absurd), then the organization's storage quota, then a streamed download that counts the bytes as they arrive and aborts on the limit (the size the provider declares is informative and is never trusted), then HEIC→JPEG conversion where needed.\n\n**The response is deliberately partial**: `uploads` carries what got in and `errors` what did not, so picking six files and getting five plus one named failure is the normal, expected outcome — not an error.\n\nRequires the `files:create` permission (`client_organization_files:create` for apps).",
+        "description": "Brings files the user picked in the provider (Google Drive's own Picker) into the organization's library. See the Integrations schema for how to connect one and get the picker token.\n\nThe checks run in this order, and the order matters: format first (before touching the network — downloading 180 MB only to reject the format would be absurd), then the organization's storage quota, then a streamed download that counts the bytes as they arrive and aborts on the limit (the size the provider declares is informative and is never trusted), then HEIC→JPEG conversion where needed.\n\n**The response is deliberately partial**: `uploads` carries what got in and `errors` what did not, so picking six files and getting five plus one named failure is the normal, expected outcome — not an error.\n\nRequires the `files:create` permission (`client_organization_files:create` for apps).\n\nThe AI mark is read from each file before the HEIC conversion, as on upload (see `AiImageOrigin`). A wrong `ai_generated` on one file is reported for that file in `errors` (`812`).",
         "operationId": "importUploads",
         "x-planvortex-identity": [
           "current_user",
@@ -12649,9 +12662,27 @@
                         "mime_type": {
                           "type": "string",
                           "description": "Type reported by the picker. Used to reject early; the real type of the body wins."
+                        },
+                        "ai_generated": {
+                          "type": "boolean",
+                          "description": "Optional: the AI mark of this file. Wins over the batch's."
+                        },
+                        "ai_tool": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "description": "Optional: the AI tool, for instance `ElevenLabs`. Stored as `ai_generated.tool`."
                         }
                       }
                     }
+                  },
+                  "ai_generated": {
+                    "type": "boolean",
+                    "description": "Optional: the AI mark for the whole batch, as on upload. `true` declares every file, `false` none; absent lets each file's metadata decide. A file can override it with its own `ai_generated`."
+                  },
+                  "ai_tool": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Optional: the AI tool, for instance `ElevenLabs`. Stored as `ai_generated.tool`."
                   }
                 }
               },
@@ -12915,7 +12946,7 @@
           "uploads"
         ],
         "summary": "Update file by identifier",
-        "description": "Update file by identifier",
+        "description": "Update an uploaded file: its cover, and whether it is made with AI. Only the properties sent are changed.\n\n**Made with AI.** `{\"ai_generated\": true}` marks it (`source: \"user\"`), `{\"ai_generated\": false}` unmarks it. What PlanVortex's planner generated cannot be unmarked (`811`). Changing the mark also updates `ai_generated.image` on the publications that use the file and have not been sent yet.",
         "operationId": "updateUpload",
         "x-planvortex-identity": [
           "current_user",
@@ -12953,7 +12984,7 @@
             }
           },
           "400": {
-            "description": "The request failed. The body carries the PlanVortex error code in `code`:\n\n| Code | Meaning |\n| --- | --- |\n| `1101` | Invalid organization |\n| `806` | Invalid upload identifier |\n| `809` | Only videos con have a thumbnail image |\n| `810` | Thumbnail must be an image |\n| `523` | Invalid application |",
+            "description": "The request failed. The body carries the PlanVortex error code in `code`:\n\n| Code | Meaning |\n| --- | --- |\n| `1101` | Invalid organization |\n| `806` | Invalid upload identifier |\n| `809` | Only videos con have a thumbnail image |\n| `810` | Thumbnail must be an image |\n| `523` | Invalid application |\n| `811` | This file was generated with AI by PlanVortex and cannot be unmarked |\n| `812` | Invalid AI declaration: `ai_generated` must be true or false, and `ai_tool` a text of up to 100 characters |",
             "content": {
               "application/json": {
                 "schema": {
@@ -12972,7 +13003,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Cover settings of an uploaded file. Only these two properties are read.",
+                "description": "Cover and AI mark of an uploaded file. Only these properties are read, and only the ones sent are changed.",
                 "properties": {
                   "cover_image": {
                     "type": "string",
@@ -12980,7 +13011,16 @@
                   },
                   "cover_offset": {
                     "type": "integer",
-                    "description": "Point of the video, in milliseconds, used as the cover frame. Used by TikTok videos. WARNING: this property is written unconditionally, so omitting it clears the stored value - always send it back if you want to keep it."
+                    "description": "Point of the video, in milliseconds, used as the cover frame. Used by TikTok videos. Only changed when sent."
+                  },
+                  "ai_generated": {
+                    "type": "boolean",
+                    "description": "`true`: made or retouched with AI. `false`: not (error `811` if PlanVortex generated it). An object here, such as the upload's own `ai_generated` sent back unchanged, is ignored."
+                  },
+                  "ai_tool": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Optional: the AI tool, for instance `ElevenLabs`. Stored as `ai_generated.tool`."
                   }
                 }
               },
@@ -12996,6 +13036,13 @@
                   "value": {
                     "cover_image": "66f1a2b3c4d5e6f7a8b9c0d1",
                     "cover_offset": 0
+                  }
+                },
+                "declareAi": {
+                  "summary": "Declare that the file was made with AI",
+                  "value": {
+                    "ai_generated": true,
+                    "ai_tool": "ElevenLabs"
                   }
                 }
               }
@@ -13645,28 +13692,62 @@
       },
       "AiImageOrigin": {
         "type": "object",
-        "description": "Where an AI-generated image came from. **Only images a model generated carry it**: a photo the organization uploaded, a product photo pulled from a connected shop or an image imported from an integration never does.\n\nIt is set when the image is generated and cannot be edited. Use it to show your own AI label: under article 50(4) of the EU AI Act, telling the audience that an image is AI-generated is the job of whoever publishes it.\n\nImages made with the default model also carry a signed C2PA manifest, IPTC metadata and a SynthID watermark in the file itself. PlanVortex keeps the IPTC marker when it crops or recompresses an image for a network; the C2PA signature does not survive a change of pixels.",
+        "description": "Marks a file as made or retouched with AI, and says who says so (`source`):\n\n- `planvortex`: generated by the PlanVortex AI planner. It carries `provider`, `model`, `generated_at` and `id_ai_plan`, and it **cannot be unmarked** (error `811`).\n- `user`: declared by whoever uploaded it, with `ai_generated: true` on upload or later with `PUT`. `tool` is the tool they named, if any.\n- `detected`: the file said so itself when it was uploaded. Its C2PA manifest or its IPTC metadata carried the digital source type `trainedAlgorithmicMedia` (generated) or `compositeWithTrainedAlgorithmicMedia` (edited with AI). PlanVortex reads what the generator declared and does not guess: it cannot see invisible watermarks such as SynthID, nor metadata already stripped (screenshots, files forwarded through messaging apps, many editors). A C2PA manifest that says the photo came from a camera is not marked.\n\n`user` and `detected` can be unmarked with `PUT .../uploads/{id_upload}` and `{\"ai_generated\": false}`. Absent means nobody says the file was made with AI.\n\nWhat the mark does: TikTok receives `is_aigc` and shows its «Creator labeled as AI-generated» label; when PlanVortex crops or recompresses an image for a network it writes the IPTC marker back, which is what Meta, LinkedIn and Pinterest read; and `Publication.ai_generated.image` follows it, also on publications not sent yet when the mark changes. Use it to show your own AI label: under article 50(4) of the EU AI Act, telling the audience is the job of whoever publishes.\n\nImages made with the planner's default model also carry a signed C2PA manifest, IPTC metadata and a SynthID watermark in the file itself. The C2PA signature does not survive a change of pixels.",
         "required": [
-          "provider",
-          "model",
-          "generated_at"
+          "source"
         ],
         "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "planvortex",
+              "user",
+              "detected"
+            ],
+            "description": "Who says the file was made with AI."
+          },
           "provider": {
             "type": "string",
-            "description": "The AI provider that answered: `openrouter` unless the client brought its own key."
+            "description": "`planvortex` only: the AI provider that answered, `openrouter` unless the client brought its own key."
           },
           "model": {
             "type": "string",
-            "description": "The model, as it was requested, for instance `google/gemini-3.1-flash-image`."
+            "description": "`planvortex` only: the model, as it was requested, for instance `google/gemini-3.1-flash-image`."
           },
           "generated_at": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "`planvortex` only: when it was generated."
           },
           "id_ai_plan": {
             "type": "string",
-            "description": "The AI plan that generated it."
+            "description": "`planvortex` only: the AI plan that generated it."
+          },
+          "tool": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "`user` and `detected`: the tool, when it is known. What the person named («ElevenLabs»), or the software agent of the C2PA action («Adobe Firefly»)."
+          },
+          "found_in": {
+            "type": "string",
+            "enum": [
+              "c2pa",
+              "iptc"
+            ],
+            "description": "Where the file carried the mark: a C2PA manifest or the IPTC metadata. Present on `detected`, and on `user` when the file also carried one."
+          },
+          "digital_source_type": {
+            "type": "string",
+            "enum": [
+              "trainedAlgorithmicMedia",
+              "compositeWithTrainedAlgorithmicMedia"
+            ],
+            "description": "The IPTC term the file carried: generated with AI, or edited with AI."
+          },
+          "marked_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "`user` and `detected`: when it was marked."
           }
         }
       },
@@ -16962,7 +17043,7 @@
           },
           "code": {
             "type": "integer",
-            "description": "PlanVortex error code. Ranges: 500-554 auth, tokens, client apps and connect sessions · 601-612 user · 700-716 social accounts · 800-810 files · 900-996 publications · 1000-1003 general · 1100-1111 organizations · 1200-1207 roles · 1300-1309 client plan · 1400-1408 organization plan · 1500-1517 messaging · 1600-1601 contacts · 1900-1906 payments · 2000-2099 products · 2100-2199 AI plans · 2200-2299 integrations · 2500-2599 publication fields, the ones that no longer fit in 900-996 (visibility, made for kids, TikTok's interactions and commercial content) · 2600-2699 comments, the ones that no longer fit in 945-948 · 2700-2799 Discord · 2800-2899 TikTok comments, the ones that go through TikTok API for Business."
+            "description": "PlanVortex error code. Ranges: 500-554 auth, tokens, client apps and connect sessions · 601-612 user · 700-716 social accounts · 800-812 files · 900-996 publications · 1000-1003 general · 1100-1111 organizations · 1200-1207 roles · 1300-1309 client plan · 1400-1408 organization plan · 1500-1517 messaging · 1600-1601 contacts · 1900-1906 payments · 2000-2099 products · 2100-2199 AI plans · 2200-2299 integrations · 2500-2599 publication fields, the ones that no longer fit in 900-996 (visibility, made for kids, TikTok's interactions and commercial content) · 2600-2699 comments, the ones that no longer fit in 945-948 · 2700-2799 Discord · 2800-2899 TikTok comments, the ones that go through TikTok API for Business."
           },
           "data": {
             "additionalProperties": true,

@@ -403,17 +403,20 @@ class PublicationInput(TypedDict):
 
 
 class UploadUpdate(TypedDict):
-    """The cover settings of a video, which is all an upload lets you change."""
+    """What an upload lets you change: a video's cover and whether it is made with AI. Only what
+    you send changes."""
 
     cover_image: NotRequired[str]
     """Identifier of ANOTHER upload, which has to be an image. Replacing a cover deletes the old
     file. Error 810 if it does not exist or is not an image."""
     cover_offset: NotRequired[int]
-    """Point of the video, in milliseconds, used as the cover frame.
-
-    CAREFUL: **it is written unconditionally**, so omitting it clears the stored value. To change
-    only ``cover_image``, send back the ``cover_offset`` the upload already had.
-    """
+    """Point of the video, in milliseconds, used as the cover frame. Only changed when you send it
+    (until December 2026 it was written every time, and leaving it out cleared it)."""
+    ai_generated: NotRequired[bool]
+    """``True`` marks the file as made or edited with AI, ``False`` unmarks it. What the PlanVortex
+    planner generated cannot be unmarked (error ``811``)."""
+    ai_tool: NotRequired[str]
+    """The AI tool, if you know it («ElevenLabs»). Up to 100 characters."""
 
 
 class ImportFile(TypedDict):
@@ -425,6 +428,10 @@ class ImportFile(TypedDict):
     """What the picker showed. Used for the visible name and to say which file failed."""
     mime_type: NotRequired[str]
     """What the picker declared. Used to reject early; the real type of the body wins."""
+    ai_generated: NotRequired[bool]
+    """The AI mark of this file. Wins over the batch's (``import_files(..., ai_generated=...)``)."""
+    ai_tool: NotRequired[str]
+    """The AI tool of this file, if you know it."""
 
 
 class ImportFileError(TypedDict):

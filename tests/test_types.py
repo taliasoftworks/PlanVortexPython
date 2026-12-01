@@ -345,11 +345,15 @@ def test_la_marca_de_ia_es_opcional_en_la_imagen_y_en_la_publicacion() -> None:
     dejaria de pasar el ``mypy`` del integrador sin que nada aqui lo avisara.
     """
     origen: AiImageOrigin = {
+        "source": "planvortex",
         "provider": "openrouter",
         "model": "google/gemini-3.1-flash-image",
         "generated_at": "2026-09-30T09:00:00.000Z",
     }
     marcada: PublicationAiGenerated = {"text": True, "image": False}
+    # Fase 39: lo declarado y lo detectado no traen proveedor ni modelo
+    declarado: AiImageOrigin = {"source": "user", "tool": "ElevenLabs"}
+    assert declarado["source"] == "user"
 
     assert "ai_generated" in get_type_hints(Upload)
     assert "ai_generated" not in Upload.__required_keys__

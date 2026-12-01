@@ -83,7 +83,7 @@ def test_lista_lee_e_itera_la_biblioteca(cliente: ClienteDePrueba, httpx_mock: H
 
 
 def test_cambia_la_portada_de_un_video(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
-    """Los dos campos viajan juntos: `cover_offset` se escribe siempre y omitirlo lo borra."""
+    """Los dos campos viajan juntos. Desde la fase 39 el servidor solo cambia lo que se manda."""
     httpx_mock.add_response(url=f"{ORG}/uploads/up1", method="PUT", json={"upload": FICHERO})
 
     portada = {"cover_image": "up2", "cover_offset": 1500}
@@ -139,4 +139,68 @@ def test_la_importacion_es_parcial_a_proposito(cliente: ClienteDePrueba, httpx_m
     assert cuerpo(unica(httpx_mock)) == {
         "id_integration": "int1",
         "files": [{"external_id": "drive-1", "name": "hogaza.jpg"}, {"external_id": "drive-2"}],
+    }
+
+
+# Fase 39 del servidor: la marca de IA. Viaja como dos campos de texto del multipart, y sin ella
+# NO se manda nada, porque un `false` taparia la marca que traiga el propio fichero.
+
+
+def test_la_marca_de_ia_viaja_en_el_multipart(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=f"{ORG}/uploads", method="POST", json={"upload": FICHERO})
+
+    cliente.esperar(
+        cliente.pv.uploads.create(
+            "org1", BYTES, filename="promo.jpg", ai_generated=True, ai_tool="ElevenLabs"
+        )
+    )
+
+    partes = partes_multipart(unica(httpx_mock))
+    assert partes["file"] == BYTES
+    assert partes["ai_generated"] == b"true"
+    assert partes["ai_tool"] == b"ElevenLabs"
+
+
+def test_sin_decir_nada_no_viaja_ningun_campo_de_ia(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=f"{ORG}/uploads", method="POST", json={"upload": FICHERO})
+    httpx_mock.add_response(url=f"{ORG}/uploads", method="POST", json={"upload": FICHERO})
+
+    cliente.esperar(cliente.pv.uploads.create("org1", BYTES, filename="foto.jpg"))
+    cliente.esperar(cliente.pv.uploads.create("org1", BYTES, filename="foto.jpg", ai_generated=False))
+
+    sin_decir, que_no = (partes_multipart(peticion) for peticion in peticiones(httpx_mock))
+    assert "ai_generated" not in sin_decir
+    assert que_no["ai_generated"] == b"false"
+
+
+def test_marca_y_desmarca_un_fichero_ya_subido(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=f"{ORG}/uploads/up1", method="PUT", json={"upload": FICHERO})
+
+    cliente.esperar(cliente.pv.uploads.update("org1", "up1", {"ai_generated": True, "ai_tool": "Suno"}))
+
+    assert cuerpo(unica(httpx_mock)) == {"ai_generated": True, "ai_tool": "Suno"}
+
+
+def test_la_importacion_lleva_la_marca_de_la_tanda_y_la_de_cada_fichero(
+    cliente: ClienteDePrueba, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(
+        url=f"{ORG}/uploads/import", method="POST", json={"uploads": [FICHERO], "errors": []}
+    )
+
+    cliente.esperar(
+        cliente.pv.uploads.import_files(
+            "org1",
+            "int1",
+            [{"external_id": "drive-1", "ai_generated": False}],
+            ai_generated=True,
+            ai_tool="Midjourney",
+        )
+    )
+
+    assert cuerpo(unica(httpx_mock)) == {
+        "id_integration": "int1",
+        "files": [{"external_id": "drive-1", "ai_generated": False}],
+        "ai_generated": True,
+        "ai_tool": "Midjourney",
     }

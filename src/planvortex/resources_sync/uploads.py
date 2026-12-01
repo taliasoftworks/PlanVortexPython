@@ -27,6 +27,8 @@ class UploadsResource(Resource):
         *,
         filename: str | None = None,
         content_type: str | None = None,
+        ai_generated: bool | None = None,
+        ai_tool: str | None = None,
         timeout: float | None = None,
     ) -> Upload:
         """Upload a file. Takes a path, ``bytes``, an open binary file or an iterable of ``bytes``.
@@ -43,12 +45,24 @@ class UploadsResource(Resource):
 
         ``content_type`` is worth passing whenever the name has no extension or lies: it is what
         decides ``file_type`` and ``file_format`` on the server (§ ``_core/files.py``).
+
+        **Made with AI.** ``ai_generated=True`` declares it (TikTok then shows its AI label) and
+        ``ai_tool`` names the tool. Leave it out and the file decides: one whose C2PA manifest or
+        IPTC metadata says it was generated or edited with AI comes back with
+        ``ai_generated["source"] == "detected"``. Do not send ``False`` by default: it would hide
+        the mark the file carries.
+
+        .. code-block:: python
+
+            pv.uploads.create(org_id, "./promo.mp4", ai_generated=True, ai_tool="ElevenLabs")
         """
+        campos = _ai_fields(ai_generated, ai_tool)
         with upload_part(file, filename=filename, content_type=content_type) as parte:
             fichero: Upload = self._post_one(
                 f"{self._organization_path(id_organization)}/uploads",
                 "upload",
                 files=parte.files,
+                data=campos or None,
                 rewind=parte.rewind,
                 repeatable=parte.repeatable,
                 timeout=timeout,
@@ -99,10 +113,11 @@ class UploadsResource(Resource):
     def update(
         self, id_organization: str, id_upload: str, body: UploadUpdate, *, timeout: float | None = None
     ) -> Upload:
-        """Change a video's cover.
+        """Change a video's cover or whether the file is made with AI. Only what you send changes.
 
-        CAREFUL WITH ``cover_offset``: it is written unconditionally, so omitting it clears the
-        stored value. To change only ``cover_image``, send back the offset the upload already had.
+        ``{"ai_generated": False}`` unmarks it, except what the PlanVortex planner generated, which
+        cannot be unmarked (error ``811``). Marking or unmarking also updates
+        ``ai_generated.image`` on the publications that use the file and have not gone out yet.
         """
         fichero: Upload = self._put_one(
             self._path(id_organization, id_upload), "upload", body, timeout=timeout
@@ -134,6 +149,8 @@ class UploadsResource(Resource):
         id_integration: str,
         files: Sequence[ImportFile],
         *,
+        ai_generated: bool | None = None,
+        ai_tool: str | None = None,
         timeout: float | None = None,
     ) -> ImportResult:
         """Bring files chosen in an integration — the Drive picker — into the library.
@@ -144,13 +161,21 @@ class UploadsResource(Resource):
 
         It is called ``import_files`` and not ``import`` because ``import`` is a Python keyword. It is
         the one name in this library that could not stay as the API writes it.
+
+        ``ai_generated`` and ``ai_tool`` are the AI mark for the whole batch, as in :meth:`create`;
+        a file can bring its own, which wins.
         """
+        cuerpo: dict[str, object] = {
+            "id_integration": require_id(id_integration, "id_integration"),
+            "files": list(files),
+        }
+        if ai_generated is not None:
+            cuerpo["ai_generated"] = ai_generated
+        if ai_tool:
+            cuerpo["ai_tool"] = ai_tool
         importacion: ImportResult = self._post(
             f"{self._organization_path(id_organization)}/uploads/import",
-            {
-                "id_integration": require_id(id_integration, "id_integration"),
-                "files": list(files),
-            },
+            cuerpo,
             timeout=timeout,
         )
         return importacion
@@ -161,3 +186,13 @@ class UploadsResource(Resource):
     def _path(self, id_organization: str, id_upload: str) -> str:
         fichero = require_id(id_upload, "id_upload")
         return f"{self._organization_path(id_organization)}/uploads/{fichero}"
+
+
+def _ai_fields(ai_generated: bool | None, ai_tool: str | None) -> dict[str, str]:
+    """The AI mark as text fields of the multipart. ``None`` sends nothing: the file decides."""
+    campos: dict[str, str] = {}
+    if ai_generated is not None:
+        campos["ai_generated"] = "true" if ai_generated else "false"
+    if ai_tool:
+        campos["ai_tool"] = ai_tool
+    return campos
