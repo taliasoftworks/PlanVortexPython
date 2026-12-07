@@ -123,7 +123,7 @@ class PlanVortex:
         self.messages = MessagesResource(self)
         #: The address book of the people messages are exchanged with.
         self.contacts = ContactsResource(self)
-        #: Meta Commerce catalogues and products. Facebook and Instagram only.
+        #: Meta Commerce catalogues and products. Facebook pages only.
         self.products = ProductsResource(self)
         #: Connections to the tools the organization pulls material from: Drive, an RSS feed.
         self.integrations = IntegrationsResource(self)

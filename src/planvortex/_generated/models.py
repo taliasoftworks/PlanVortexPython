@@ -307,7 +307,7 @@ class AiImageOrigin(TypedDict):
 
     `user` and `detected` can be unmarked with `PUT .../uploads/{id_upload}` and `{"ai_generated": false}`. Absent means nobody says the file was made with AI.
 
-    What the mark does: TikTok receives `is_aigc` and shows its «Creator labeled as AI-generated» label; when PlanVortex crops or recompresses an image for a network it writes the IPTC marker back, which is what Meta, LinkedIn and Pinterest read; and `Publication.ai_generated.image` follows it, also on publications not sent yet when the mark changes. Use it to show your own AI label: under article 50(4) of the EU AI Act, telling the audience is the job of whoever publishes.
+    What the mark does: TikTok receives `is_aigc` and shows its «Creator labeled as AI-generated» label, and a video goes up to YouTube with `containsSyntheticMedia`, which YouTube shows as altered or synthetic content; when PlanVortex crops or recompresses an image for a network it writes the IPTC marker back, which is what Meta, LinkedIn and Pinterest read; and `Publication.ai_generated.image` follows it, also on publications not sent yet when the mark changes. Use it to show your own AI label: under article 50(4) of the EU AI Act, telling the audience is the job of whoever publishes.
 
     Images made with the planner's default model also carry a signed C2PA manifest, IPTC metadata and a SynthID watermark in the file itself. The C2PA signature does not survive a change of pixels.
     """
@@ -3121,6 +3121,10 @@ class ClientsPlan(TypedDict):
     billing_interval: NotRequired[Literal["month", "year"]]
     """
     How often the plan is billed. A yearly plan costs ten monthly fees, paid up front, and every resource in it is still counted per calendar month (AI and X credits included). Clients from before yearly billing existed read `month`. It means nothing on `free`.
+    """
+    currency: NotRequired[Literal["eur", "usd"]]
+    """
+    The currency the plan is charged in: euros in the European Economic Area, dollars everywhere else. It is fixed when the subscription starts and cannot change while it lives, so a different currency means cancelling and subscribing again. Clients from before dollar pricing existed read `eur`. It means nothing on `free`.
     """
     stripe_customer_id: NotRequired[str]
 

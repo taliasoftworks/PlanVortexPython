@@ -190,7 +190,7 @@ class ContactError(PlanVortexError):
 
 
 class ProductError(PlanVortexError):
-    """2000-2099 — catalogues and products (Facebook and Instagram only)."""
+    """2000-2099 — catalogues and products (Facebook pages only)."""
 
 
 class AiPlanError(PlanVortexError):

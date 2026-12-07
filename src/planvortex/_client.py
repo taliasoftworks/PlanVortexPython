@@ -130,7 +130,7 @@ class AsyncPlanVortex:
         self.messages = AsyncMessagesResource(self)
         #: The address book of the people messages are exchanged with.
         self.contacts = AsyncContactsResource(self)
-        #: Meta Commerce catalogues and products. Facebook and Instagram only.
+        #: Meta Commerce catalogues and products. Facebook pages only.
         self.products = AsyncProductsResource(self)
         #: Connections to the tools the organization pulls material from: Drive, an RSS feed.
         self.integrations = AsyncIntegrationsResource(self)

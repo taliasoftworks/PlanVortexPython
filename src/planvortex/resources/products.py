@@ -2,16 +2,18 @@
 
 WHAT TO KNOW BEFORE CALLING ANYTHING HERE:
 
-- **Facebook and Instagram only.** They are the only two networks with ``products: true`` in
-  ``pv.catalog.social_capabilities()``; WhatsApp does not have it either, despite having its own
-  catalogue.
+- **Facebook only.** It is the only network with ``products: true`` in
+  ``pv.catalog.social_capabilities()``. Instagram does not have it: an Instagram account's catalogue
+  is read through the brand's Facebook page, and asking the Instagram account is a 2003. WhatsApp
+  does not have it either, despite having its own catalogue.
 - **This speaks Meta**, with Meta's field names. There is no common vocabulary here as there is in
   statistics: what you send and what comes back is what the Graph API documents.
 - **``total`` is no use for paginating.** On products it is always ``0`` (it comes from a ``summary``
   PlanVortex does not ask for) and on catalogues it is the length of the page. Page until you see a
   short page.
 - **The account has to be a page with a business behind it**: the catalogue hangs off the
-  ``business_id``, not off the profile.
+  ``business_id``, not off the profile. A page that is not in a Meta business portfolio is a 2001,
+  and anything else Meta rejects is a 2002 with Meta's message in ``data``.
 
 THIS FILE IS THE SOURCE OF ``resources_sync/products.py``.
 """

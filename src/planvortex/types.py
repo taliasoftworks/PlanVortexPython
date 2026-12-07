@@ -804,7 +804,7 @@ more than 30 days old. It is read in PlanVortex either way.
 """
 
 Product: TypeAlias = _models.ProductsProduct
-"""A product in a Meta Commerce catalog. Facebook and Instagram only.
+"""A product in a Meta Commerce catalog. Facebook pages only.
 
 It speaks Meta's vocabulary and not one of ours, unlike the statistics: what is here are the Graph
 API's fields, with their names.

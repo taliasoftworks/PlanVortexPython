@@ -6,6 +6,22 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-07
+
+### Added
+
+- **`currency` on `ClientPlan`** (`"eur"` or `"usd"`): the currency the plan is charged in. Euros in
+  the European Economic Area, dollars everywhere else. It is fixed when the subscription starts and
+  cannot change while it lives. Clients from before dollar pricing read `"eur"`.
+
+### Changed
+
+- **Product catalogues are Facebook only.** Instagram reports `products: false` in the social
+  capabilities, and the product routes answer `2003` for an Instagram account: read its catalogue
+  through the brand's Facebook page. A Facebook page that is not in a Meta business portfolio
+  answers `2001`, because the catalogues belong to the business, and anything else Meta rejects
+  is a `2002` with Meta's message in `data`. All three are a `ProductError`.
+
 ## [0.24.0] - 2026-12-01
 
 ### Added

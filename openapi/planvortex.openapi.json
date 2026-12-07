@@ -10358,7 +10358,7 @@
           "products"
         ],
         "summary": "List the account's product catalogues",
-        "description": "The catalogues owned by the business behind this account.\n\n**`total` is the size of the page, not of the collection.** Meta paginates with cursors and does not return a count, so there is nothing better to report: keep asking with a larger `offset` until a page comes back short.\n\n**Facebook and Instagram only.** They are the only two networks with `products: true` in `GET /social_capabilities`; WhatsApp does not have it either, despite its own catalogue. Everything here speaks Meta Commerce, with Meta's own field names.",
+        "description": "The catalogues owned by the business behind this account.\n\n**`total` is the size of the page, not of the collection.** Meta paginates with cursors and does not return a count, so there is nothing better to report: keep asking with a larger `offset` until a page comes back short.\n\n**Facebook only.** It is the only network with `products: true` in `GET /social_capabilities`, and the Page has to belong to a Meta business portfolio, because the catalogues hang off the business (error 2001 otherwise; whatever else Meta rejects is a 2002). Instagram does not have it: the catalogue of an Instagram account is read through the brand's Facebook Page, and asking an Instagram account answers 2003. WhatsApp does not have it either, despite its own catalogue. Everything here speaks Meta Commerce, with Meta's own field names.",
         "operationId": "getProductCatalogs",
         "x-planvortex-identity": [
           "current_user",
@@ -10432,7 +10432,7 @@
           "products"
         ],
         "summary": "Create a product catalogue",
-        "description": "Creates a catalogue under the business behind this account. Only `name` is required.\n\n**The answer carries the identifier, not the object**, even though the field is called `product_catalog`. Read the list back if you need the full catalogue.\n\n**Facebook and Instagram only.** They are the only two networks with `products: true` in `GET /social_capabilities`; WhatsApp does not have it either, despite its own catalogue. Everything here speaks Meta Commerce, with Meta's own field names.",
+        "description": "Creates a catalogue under the business behind this account. Only `name` is required.\n\n**The answer carries the identifier, not the object**, even though the field is called `product_catalog`. Read the list back if you need the full catalogue.\n\n**Facebook only.** It is the only network with `products: true` in `GET /social_capabilities`, and the Page has to belong to a Meta business portfolio, because the catalogues hang off the business (error 2001 otherwise; whatever else Meta rejects is a 2002). Instagram does not have it: the catalogue of an Instagram account is read through the brand's Facebook Page, and asking an Instagram account answers 2003. WhatsApp does not have it either, despite its own catalogue. Everything here speaks Meta Commerce, with Meta's own field names.",
         "operationId": "createProductCatalog",
         "x-planvortex-identity": [
           "current_user",
@@ -10513,7 +10513,7 @@
           "products"
         ],
         "summary": "List products",
-        "description": "The products of a catalogue, or a single product when `product_id` is sent. As with the catalogues, `total` counts the page.\n\n**Facebook and Instagram only.** They are the only two networks with `products: true` in `GET /social_capabilities`; WhatsApp does not have it either, despite its own catalogue. Everything here speaks Meta Commerce, with Meta's own field names.",
+        "description": "The products of a catalogue, or a single product when `product_id` is sent. As with the catalogues, `total` counts the page.\n\n**Facebook only.** It is the only network with `products: true` in `GET /social_capabilities`, and the Page has to belong to a Meta business portfolio, because the catalogues hang off the business (error 2001 otherwise; whatever else Meta rejects is a 2002). Instagram does not have it: the catalogue of an Instagram account is read through the brand's Facebook Page, and asking an Instagram account answers 2003. WhatsApp does not have it either, despite its own catalogue. Everything here speaks Meta Commerce, with Meta's own field names.",
         "operationId": "getProducts",
         "x-planvortex-identity": [
           "current_user",
@@ -10605,7 +10605,7 @@
           "products"
         ],
         "summary": "Create or update a product",
-        "description": "**One endpoint does both.** Send `id` in the body and the existing product is updated; leave it out and a new product is created inside `product_catalog_id`.\n\n`product_catalog_id` travels as a **query parameter** and is required when creating. Without it the call answers error 2000.\n\n**Facebook and Instagram only.** They are the only two networks with `products: true` in `GET /social_capabilities`; WhatsApp does not have it either, despite its own catalogue. Everything here speaks Meta Commerce, with Meta's own field names.",
+        "description": "**One endpoint does both.** Send `id` in the body and the existing product is updated; leave it out and a new product is created inside `product_catalog_id`.\n\n`product_catalog_id` travels as a **query parameter** and is required when creating. Without it the call answers error 2000.\n\n**Facebook only.** It is the only network with `products: true` in `GET /social_capabilities`, and the Page has to belong to a Meta business portfolio, because the catalogues hang off the business (error 2001 otherwise; whatever else Meta rejects is a 2002). Instagram does not have it: the catalogue of an Instagram account is read through the brand's Facebook Page, and asking an Instagram account answers 2003. WhatsApp does not have it either, despite its own catalogue. Everything here speaks Meta Commerce, with Meta's own field names.",
         "operationId": "createProduct",
         "x-planvortex-identity": [
           "current_user",
@@ -13692,7 +13692,7 @@
       },
       "AiImageOrigin": {
         "type": "object",
-        "description": "Marks a file as made or retouched with AI, and says who says so (`source`):\n\n- `planvortex`: generated by the PlanVortex AI planner. It carries `provider`, `model`, `generated_at` and `id_ai_plan`, and it **cannot be unmarked** (error `811`).\n- `user`: declared by whoever uploaded it, with `ai_generated: true` on upload or later with `PUT`. `tool` is the tool they named, if any.\n- `detected`: the file said so itself when it was uploaded. Its C2PA manifest or its IPTC metadata carried the digital source type `trainedAlgorithmicMedia` (generated) or `compositeWithTrainedAlgorithmicMedia` (edited with AI). PlanVortex reads what the generator declared and does not guess: it cannot see invisible watermarks such as SynthID, nor metadata already stripped (screenshots, files forwarded through messaging apps, many editors). A C2PA manifest that says the photo came from a camera is not marked.\n\n`user` and `detected` can be unmarked with `PUT .../uploads/{id_upload}` and `{\"ai_generated\": false}`. Absent means nobody says the file was made with AI.\n\nWhat the mark does: TikTok receives `is_aigc` and shows its «Creator labeled as AI-generated» label; when PlanVortex crops or recompresses an image for a network it writes the IPTC marker back, which is what Meta, LinkedIn and Pinterest read; and `Publication.ai_generated.image` follows it, also on publications not sent yet when the mark changes. Use it to show your own AI label: under article 50(4) of the EU AI Act, telling the audience is the job of whoever publishes.\n\nImages made with the planner's default model also carry a signed C2PA manifest, IPTC metadata and a SynthID watermark in the file itself. The C2PA signature does not survive a change of pixels.",
+        "description": "Marks a file as made or retouched with AI, and says who says so (`source`):\n\n- `planvortex`: generated by the PlanVortex AI planner. It carries `provider`, `model`, `generated_at` and `id_ai_plan`, and it **cannot be unmarked** (error `811`).\n- `user`: declared by whoever uploaded it, with `ai_generated: true` on upload or later with `PUT`. `tool` is the tool they named, if any.\n- `detected`: the file said so itself when it was uploaded. Its C2PA manifest or its IPTC metadata carried the digital source type `trainedAlgorithmicMedia` (generated) or `compositeWithTrainedAlgorithmicMedia` (edited with AI). PlanVortex reads what the generator declared and does not guess: it cannot see invisible watermarks such as SynthID, nor metadata already stripped (screenshots, files forwarded through messaging apps, many editors). A C2PA manifest that says the photo came from a camera is not marked.\n\n`user` and `detected` can be unmarked with `PUT .../uploads/{id_upload}` and `{\"ai_generated\": false}`. Absent means nobody says the file was made with AI.\n\nWhat the mark does: TikTok receives `is_aigc` and shows its «Creator labeled as AI-generated» label, and a video goes up to YouTube with `containsSyntheticMedia`, which YouTube shows as altered or synthetic content; when PlanVortex crops or recompresses an image for a network it writes the IPTC marker back, which is what Meta, LinkedIn and Pinterest read; and `Publication.ai_generated.image` follows it, also on publications not sent yet when the mark changes. Use it to show your own AI label: under article 50(4) of the EU AI Act, telling the audience is the job of whoever publishes.\n\nImages made with the planner's default model also carry a signed C2PA manifest, IPTC metadata and a SynthID watermark in the file itself. The C2PA signature does not survive a change of pixels.",
         "required": [
           "source"
         ],
@@ -15348,6 +15348,14 @@
               "year"
             ],
             "description": "How often the plan is billed. A yearly plan costs ten monthly fees, paid up front, and every resource in it is still counted per calendar month (AI and X credits included). Clients from before yearly billing existed read `month`. It means nothing on `free`."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "eur",
+              "usd"
+            ],
+            "description": "The currency the plan is charged in: euros in the European Economic Area, dollars everywhere else. It is fixed when the subscription starts and cannot change while it lives, so a different currency means cancelling and subscribing again. Clients from before dollar pricing existed read `eur`. It means nothing on `free`."
           },
           "stripe_customer_id": {
             "type": "string"
