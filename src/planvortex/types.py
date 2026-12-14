@@ -241,10 +241,34 @@ announce it. Bluesky carries **two** different counts of the same text (300 grap
 ``characters`` and 3.000 bytes in ``max_post_bytes``) because ``len()`` lies in both directions. A
 ``0`` in ``max_post_bytes``, ``comment_characters`` or ``title_characters`` means "this network does
 not measure that", never "zero".
+
+**Every number comes with its UNIT**, in ``character_units`` and ``title_units``: a 280 says nothing
+until you know X counts WEIGHT (``x_weighted``) and Threads counts graphemes. Count in that unit and
+you get the server's verdict before sending.
 """
 
 SocialLimitsMap: TypeAlias = _models.CatalogSocialLimitsMap
 """One number per network, with EVERY network present."""
+
+CharacterUnit: TypeAlias = _models.CatalogCharacterUnit
+"""The unit a network counts its ``characters`` limit in (``SocialLimits["character_units"]``).
+
+- ``utf16``: UTF-16 code units, JavaScript's ``String.length``. NOT Python's ``len()``, which counts
+  code points: an emoji outside the BMP is 1 for ``len()`` and 2 here. ``len(text.encode("utf-16-le")) // 2``
+  gives the right number.
+- ``graphemes``: what a person calls one character. Bluesky and Threads.
+- ``x_weighted``: X's weighted length, as ``twitter-text`` computes it: every link counts 23 however
+  long it is, Latin text counts 1 and any emoji or Chinese, Japanese or Korean character counts 2.
+
+A unit this release does not know may appear: when you cannot count in it, skip the local check and
+let the API answer.
+"""
+
+TitleUnit: TypeAlias = _models.CatalogTitleUnit
+"""The unit a network counts its ``title_characters`` limit in.
+
+``code_points`` (Python's ``len()``) on Pinterest, ``utf16`` everywhere else.
+"""
 
 AspectRatios: TypeAlias = _models.CatalogAspectRatios
 """The crops a network accepts, as a number and as it is written. Parallel indices."""
@@ -1337,6 +1361,7 @@ __all__ = [
     "AiPlanState",
     "AiSettings",
     "AspectRatios",
+    "CharacterUnit",
     "Client",
     "ClientApp",
     "ClientAppInput",
@@ -1445,6 +1470,7 @@ __all__ = [
     "SocialNetwork",
     "StatsSettings",
     "TelegramBotAuthorization",
+    "TitleUnit",
     "TopPublication",
     "TopPublicationsResult",
     "Upload",

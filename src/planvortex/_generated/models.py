@@ -757,6 +757,12 @@ class CatalogAspectRatios(TypedDict):
     """
 
 
+CatalogCharacterUnit: TypeAlias = Literal["utf16", "graphemes", "x_weighted"]
+"""
+How a network counts the length of a text. See `character_units` in `SocialLimits`.
+"""
+
+
 class Regenerate(TypedDict):
     """
     What can be regenerated on a publication of this plan.
@@ -802,6 +808,12 @@ CatalogSocialLimitsMap: TypeAlias = dict[str, int]
 One number per network. Every network in `/social_networks` is present.
 
 **And a few keys are not a network.** Some limits depend on the *kind* of publication rather than on the network alone, and those get a compound key next to the plain one: `instagram_story`, `facebook_reel`, `telegram_media`. Read the plain key by default and the compound one when it applies.
+"""
+
+
+CatalogTitleUnit: TypeAlias = Literal["utf16", "code_points"]
+"""
+How a network counts the length of a title. `code_points` is `Array.from(text).length` in JavaScript.
 """
 
 
@@ -3016,9 +3028,19 @@ class CatalogPlannerTemplate(TypedDict):
 class CatalogSocialLimits(TypedDict):
     characters: CatalogSocialLimitsMap
     """
-    Maximum length of a publication's text. **Bluesky and Threads count GRAPHEMES**, everyone else counts characters — Telegram included, where `String.length` is exactly the right unit. The difference is not academic: an emoji is one grapheme and two `String.length` units, so counting a Threads post with `.length` rejects at 250 emojis what the network publishes happily at 500.
+    Maximum length of a publication's text, **in the unit `character_units` gives for that network**. A number alone is not enough: Bluesky and Threads count graphemes, X counts weight (280 of it), and everyone else counts UTF-16 code units, which is what `String.length` returns in JavaScript.
 
     On Telegram there are **two numbers for the same field**: `telegram` (4.096) while the publication is text only, and `telegram_media` (1.024) the moment it carries an image or a video, because then the text is a media caption and not a message. Switch the counter when the file is attached, not when publish is pressed.
+    """
+    character_units: dict[str, CatalogCharacterUnit]
+    """
+    The unit each network counts `characters` in. One value per network, and every network in `/social_networks` is present. `telegram_media` has no entry of its own: it is counted like `telegram`.
+
+    - `utf16`: UTF-16 code units, what `String.length` returns in JavaScript. Most networks.
+    - `graphemes`: what a person calls one character (`Intl.Segmenter` in JavaScript, `grapheme` clusters elsewhere). Bluesky and Threads. A family emoji is one grapheme and eleven `String.length` units, so counting it with `.length` rejects posts the network accepts.
+    - `x_weighted`: X's weighted length, as computed by the open-source `twitter-text` library (`parseTweet().weightedLength`). Every URL counts 23 however long it is, Latin text counts 1 per character, and any emoji or Chinese, Japanese or Korean character counts 2, after NFC normalisation. A 250-character post with an 80-character link weighs 274 and fits; 141 kanji weigh 282 and do not.
+
+    Bluesky also has a second limit in UTF-8 bytes, in `max_post_bytes`. The server counts in exactly these units, so a client that does too gets the same verdict before sending.
     """
     max_post_bytes: CatalogSocialLimitsMap
     """
@@ -3031,6 +3053,10 @@ class CatalogSocialLimits(TypedDict):
     title_characters: CatalogSocialLimitsMap
     """
     Maximum length of the title. `0` means the network has no title field at all.
+    """
+    title_units: dict[str, CatalogTitleUnit]
+    """
+    The unit each network counts `title_characters` in, one value per network. `code_points` on Pinterest, whose pin title accepts 100 emojis (200 `String.length` units); `utf16` everywhere else.
     """
     total_images: CatalogSocialLimitsMap
     """

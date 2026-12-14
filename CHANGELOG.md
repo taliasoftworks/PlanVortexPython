@@ -6,6 +6,24 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-14
+
+### Added
+
+- **The unit of every text limit**: `SocialLimits` gains `character_units` and `title_units`, one
+  value per network, with the types `CharacterUnit` and `TitleUnit`. A number alone was not
+  enough: X's 280 is a **weight** (`x_weighted`: every link counts 23 however long it is, and any
+  emoji or Chinese, Japanese or Korean character counts 2), Bluesky and Threads count graphemes,
+  Pinterest counts its title in code points, and everyone else counts UTF-16 code units, which is
+  not what Python's `len()` returns. Count in that unit and you get the server's verdict before
+  sending.
+
+### Changed
+
+- **X counts weight, not characters.** A 250-character post with an 80-character link weighs 274 and
+  is now accepted; 141 kanji weigh 282 and are now rejected with `910`, which carries `characters`
+  (the weight) and `max_characters` in `data`.
+
 ## [0.25.0] - 2026-12-07
 
 ### Added
