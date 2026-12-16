@@ -112,6 +112,16 @@ def test_use_trae_own_use_lo_de_esta_organizacion_sola(
     assert uso == {"actual_use": {"accounts": 3}, "own_use": {"accounts": 1}}
 
 
+def test_use_trae_lo_subido_hoy(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    """El tope de subida al dia es del cliente: lo comparten todas sus organizaciones."""
+    subido = {"used": 120_000_000, "limit": 1_000_000_000, "resets_at": "2026-12-16T23:00:00.000Z"}
+    httpx_mock.add_response(
+        url=f"{ORG}?getUse=true", json={"organization": {**ORGANIZACION, "daily_upload": subido}}
+    )
+
+    assert cliente.esperar(cliente.pv.organizations.use("org1")) == {"daily_upload": subido}
+
+
 def test_use_no_inventa_las_dos_cifras_cuando_no_vienen(
     cliente: ClienteDePrueba, httpx_mock: HTTPXMock
 ) -> None:

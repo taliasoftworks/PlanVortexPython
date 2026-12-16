@@ -99,6 +99,16 @@ PublicationType: TypeAlias = Literal["profile", "page", "group", "reels", "stori
 FileType: TypeAlias = Literal["video", "image"]
 """``image`` or ``video``."""
 
+UploadScope: TypeAlias = Literal["mine", "organization"]
+"""Whose files, when the one asking is a signed-in USER: ``mine`` (their own, plus the ones apps and
+integrations uploaded) or ``organization`` (everyone's, which needs the
+``client_organization_files:delete`` permission; error ``520`` without it). With app credentials it
+changes nothing: an app always sees every file.
+"""
+
+UploadSort: TypeAlias = Literal["creation_date", "size", "name", "cleanup_date"]
+"""What the library is sorted by. With ``cleanup_date``, the files that have no date always come last."""
+
 FileFormat: TypeAlias = Literal["mp4", "jpeg", "gif", "png", "jpg"]
 """The format of the STORED bytes.
 
@@ -383,7 +393,8 @@ ignores whatever arrives, on both routes. An organization is named when it is cr
 """
 
 OrganizationUse: TypeAlias = _shapes.OrganizationUse
-"""What an organization spends and what it has already handed down. Both only travel when asked."""
+"""What an organization spends, what it has already handed down and what its client uploaded today.
+They only travel when asked."""
 
 OrganizationUser: TypeAlias = _models.OrganizationsUser
 """A person with a role in an organization. Their identifier is ``id``, Keycloak's, not an ``_id``:
@@ -582,10 +593,52 @@ that. Storing it in your database is the classic mistake: three days later every
 broken. Ask for the upload again when you need it.
 """
 
-UploadUpdate: TypeAlias = _shapes.UploadUpdate
-"""A video's cover settings, which is all an upload lets you change.
+LibraryUpload: TypeAlias = _models.UploadsLibraryUpload
+"""A file of the library WITH ITS USE: what the listing and the detail return.
 
-``cover_offset`` is written unconditionally, so omitting it CLEARS the stored value.
+- ``pending_publications``: how many publications that have not gone out yet use it. While it is not
+  ``0``, it cannot be deleted in bulk.
+- ``cleanup_date``: when PlanVortex will delete it if nobody uses it before. **Files are not kept
+  forever**: they expire 30, 60 or 90 days after their last use, depending on the plan. It is absent
+  while the file is in a scheduled publication, because then it is not deleted.
+"""
+
+UploadPublication: TypeAlias = _models.UploadsUploadPublication
+"""A pending publication that uses a file, projected: it is not a whole :data:`Publication`."""
+
+UploadsFilter: TypeAlias = _shapes.UploadsFilter
+"""Which files ``uploads.bulk_delete`` deletes: the same filters as ``uploads.list``."""
+
+UploadsSummary: TypeAlias = _models.UploadsUploadsSummary
+"""What an organization's library takes up, in bytes, and what is about to expire.
+
+``organization`` is this one alone; ``pool``, the space allowance it spends from, which it may share
+with others. It counts the files of every member, covers included, so adding up the sizes of the
+listing can give less.
+"""
+
+DailyUpload: TypeAlias = _models.DailyUpload
+"""What a client has uploaded today and what it can upload per day, in bytes. The limit is 1 GB for
+each account of the plan (1 GB in total on the free one), it belongs to ALL its organizations
+together, and deleting files does not give it back. Past it, uploading is an ``815`` until
+``resets_at``.
+"""
+
+BulkDeleteInput: TypeAlias = _shapes.BulkDeleteInput
+"""What ``uploads.bulk_delete`` deletes: ``ids`` or ``filter``, never both."""
+
+BulkDeleteResult: TypeAlias = _models.UploadsUploadsBulkDelete
+"""What a bulk deletion did, or what it would do if it went with ``dry_run``.
+
+**Look at ``skipped`` and ``remaining`` even when it went well**: what a pending publication uses is
+not deleted and comes back in ``skipped`` with the ``808``, and what did not fit in the call (500
+files at most) is counted in ``remaining``. With ``dry_run`` there is no cap: ``deleted`` brings
+everything that matches.
+"""
+
+UploadUpdate: TypeAlias = _shapes.UploadUpdate
+"""What an upload lets you change: a video's cover and whether the file is made with AI. Only what you
+send changes.
 """
 
 ImportFile: TypeAlias = _shapes.ImportFile
@@ -646,6 +699,11 @@ TWO THINGS THAT SURPRISE PEOPLE, both checked against the server:
 
 If ``state`` is ``withErrors``, the reason is in ``publication_errors`` — which is a LIST — and its
 ``code`` is a PlanVortex catalogue code, never an HTTP status.
+
+**``expired_files`` says the publication has LOST files**: they were in a draft or in a failed one that
+nobody touched in time, and they expired. While there is any it does not go out (a ``2509`` in
+``publication_errors``): change its files or its text, or accept publishing it without them with
+``publications.update(..., {"expired_files": None})``.
 """
 
 PublicationInput: TypeAlias = _shapes.PublicationInput
@@ -1361,6 +1419,8 @@ __all__ = [
     "AiPlanState",
     "AiSettings",
     "AspectRatios",
+    "BulkDeleteInput",
+    "BulkDeleteResult",
     "CharacterUnit",
     "Client",
     "ClientApp",
@@ -1388,6 +1448,7 @@ __all__ = [
     "Conversation",
     "ConversationRead",
     "ConversationTotals",
+    "DailyUpload",
     "Dashboard",
     "DashboardAiPlanRef",
     "DashboardPublicationRef",
@@ -1411,6 +1472,7 @@ __all__ = [
     "IntegrationProvider",
     "IntegrationProviderName",
     "IntegrationUpdate",
+    "LibraryUpload",
     "Limit",
     "Message",
     "MessageInput",
@@ -1474,7 +1536,12 @@ __all__ = [
     "TopPublication",
     "TopPublicationsResult",
     "Upload",
+    "UploadPublication",
+    "UploadScope",
+    "UploadSort",
     "UploadUpdate",
+    "UploadsFilter",
+    "UploadsSummary",
     "WooCommerceConnectRequest",
     "account",
     "account_id",

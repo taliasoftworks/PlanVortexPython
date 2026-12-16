@@ -1,4 +1,4 @@
-"""La biblioteca de ficheros (capa 2), con los siete metodos del recurso.
+"""La biblioteca de ficheros (capa 2), con los diez metodos del recurso.
 
 Aqui se fija el `multipart` entero, que es lo que no se puede improvisar: **el campo se llama
 `file`** —el servidor lo lee con `uploadMulter.single("file")` y cualquier otro nombre llega como
@@ -12,17 +12,23 @@ Las reglas del reintento de la § Trampa P5 —el `seek(0)`, el flujo que no se 
 
 from __future__ import annotations
 
+import inspect
+import json
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pytest_httpx2 import HTTPXMock
 
-from planvortex import PlanVortexConfigError
+from planvortex import FileError, PlanVortexConfigError
+from planvortex.resources.uploads import AsyncUploadsResource
 from tests.conftest import BASE_URL, ClienteDePrueba
 from tests.contrato import cuerpo, partes_multipart, peticiones, query, ruta, unica
 
 ORG = f"{BASE_URL}/organizations/org1"
 FICHERO = {"_id": "up1", "name": "hogaza.jpg", "file_type": "image"}
+OPENAPI = Path(__file__).resolve().parent.parent / "openapi" / "planvortex.openapi.json"
 BYTES = b"\xff\xd8\xff\xe0 no es un jpeg de verdad, pero pesa"
 
 
@@ -204,3 +210,189 @@ def test_la_importacion_lleva_la_marca_de_la_tanda_y_la_de_cada_fichero(
         "ai_generated": True,
         "ai_tool": "Midjourney",
     }
+
+
+# La biblioteca: los filtros del listado, lo que usa cada fichero, el resumen y el borrado en lote.
+
+DE_LA_BIBLIOTECA = {**FICHERO, "pending_publications": 0, "cleanup_date": "2027-01-14T10:00:00.000Z"}
+
+TODOS_LOS_FILTROS: dict[str, Any] = {
+    "file_type": "video",
+    "q": "promo",
+    "older_than": 30,
+    "before": datetime(2026, 11, 1, tzinfo=timezone.utc),
+    "unused": True,
+    "ai_generated": False,
+    "min_size": 50_000_000,
+    "expires_within": 7,
+    "scope": "organization",
+    "sort": "cleanup_date",
+    "order": "asc",
+    "limit": 10,
+    "offset": 20,
+}
+
+
+def test_el_listado_manda_cada_filtro_con_su_nombre(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(json={"uploads": [DE_LA_BIBLIOTECA], "total": 1})
+
+    pagina = cliente.esperar(cliente.pv.uploads.list("org1", **TODOS_LOS_FILTROS))
+
+    assert pagina.data == [DE_LA_BIBLIOTECA]
+    assert query(unica(httpx_mock)) == {
+        "file_type": ["video"],
+        "q": ["promo"],
+        "older_than": ["30"],
+        "before": ["2026-11-01T00:00:00+00:00"],
+        "unused": ["true"],
+        # Un `False` tambien es un filtro: los que NO estan hechos con IA.
+        "ai_generated": ["false"],
+        "min_size": ["50000000"],
+        "expires_within": ["7"],
+        "scope": ["organization"],
+        "sort": ["cleanup_date"],
+        "order": ["asc"],
+        "limit": ["10"],
+        "offset": ["20"],
+    }
+
+
+@pytest.mark.parametrize("metodo", ["list", "aiterate"])
+def test_al_listado_no_le_falta_ningun_parametro_del_spec(metodo: str) -> None:
+    """Los argumentos se escriben a mano en los dos metodos, asi que un filtro nuevo del servidor no
+    llegaria solo: esto se pone rojo el dia que el spec traiga uno que aqui no se puede pedir.
+    """
+    spec = json.loads(OPENAPI.read_text(encoding="utf8"))
+    parametros = spec["paths"]["/organizations/{id_organization}/uploads"]["get"]["parameters"]
+    resueltos = [
+        spec["components"]["parameters"][entrada["$ref"].rsplit("/", 1)[-1]] if "$ref" in entrada else entrada
+        for entrada in parametros
+    ]
+    del_spec = {entrada["name"] for entrada in resueltos if entrada["in"] == "query"}
+
+    firma = inspect.signature(getattr(AsyncUploadsResource, metodo)).parameters.values()
+    del_metodo = {argumento.name for argumento in firma if argumento.kind is argumento.KEYWORD_ONLY}
+
+    assert del_metodo - {"timeout"} == del_spec == set(TODOS_LOS_FILTROS)
+
+
+def test_al_recorrer_los_filtros_van_en_todas_las_paginas(
+    cliente: ClienteDePrueba, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(json={"uploads": [DE_LA_BIBLIOTECA] * 2, "total": 3})
+    httpx_mock.add_response(json={"uploads": [DE_LA_BIBLIOTECA], "total": 3})
+
+    filtros = {**TODOS_LOS_FILTROS, "limit": 2, "offset": 0}
+    todos = cliente.iterar(cliente.pv.uploads, "aiterate", "org1", **filtros)
+
+    primera, segunda = (query(peticion) for peticion in peticiones(httpx_mock))
+    assert len(todos) == 3
+    assert set(primera) == set(TODOS_LOS_FILTROS)
+    assert segunda == {**primera, "offset": ["2"]}
+
+
+def test_una_fecha_sin_zona_no_llega_a_salir(cliente: ClienteDePrueba) -> None:
+    with pytest.raises(PlanVortexConfigError, match="before"):
+        cliente.esperar(cliente.pv.uploads.list("org1", before=datetime(2026, 11, 1)))
+
+
+def test_get_da_el_fichero_y_publications_las_que_lo_esperan(
+    cliente: ClienteDePrueba, httpx_mock: HTTPXMock
+) -> None:
+    """La ficha trae las dos mitades en la misma respuesta, y cada metodo da la suya."""
+    fichero = {**FICHERO, "pending_publications": 1}
+    espera = {"_id": "pub1", "id_account": "acc1", "social_network": "tiktok", "state": "ready"}
+    for _ in range(2):
+        httpx_mock.add_response(url=f"{ORG}/uploads/up1", json={"upload": fichero, "publications": [espera]})
+
+    assert cliente.esperar(cliente.pv.uploads.get("org1", "up1")) == fichero
+    assert cliente.esperar(cliente.pv.uploads.publications("org1", "up1")) == [espera]
+
+
+def test_el_resumen_viene_sin_sobre(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    resumen = {
+        "organization": {
+            "bytes": 900,
+            "images": {"files": 2, "bytes": 100},
+            "videos": {"files": 1, "bytes": 700},
+            "covers": {"files": 1, "bytes": 50},
+            "temporal": {"files": 1, "bytes": 50},
+        },
+        "pool": {"used_bytes": 900, "limit_bytes": 3_000_000_000},
+        "retention_days": 60,
+        "expiring_soon": {"count": 1, "bytes": 750},
+        "daily_upload": {"used": 800, "limit": 2_000_000_000, "resets_at": "2026-12-16T23:00:00.000Z"},
+    }
+    httpx_mock.add_response(url=f"{ORG}/uploads/summary", json=resumen)
+    httpx_mock.add_response(url=f"{ORG}/uploads/summary?scope=mine", json=resumen)
+
+    assert cliente.esperar(cliente.pv.uploads.summary("org1")) == resumen
+    assert cliente.esperar(cliente.pv.uploads.summary("org1", scope="mine")) == resumen
+
+
+BORRADO = {"dry_run": False, "deleted": ["up1"], "skipped": [], "freed_bytes": 482_133, "remaining": 0}
+
+
+def test_borra_en_lote_por_ids_y_lo_que_no_se_borra_no_es_una_excepcion(
+    cliente: ClienteDePrueba, httpx_mock: HTTPXMock
+) -> None:
+    respuesta = {**BORRADO, "skipped": [{"_id": "up2", "code": 808, "publications": ["pub1"]}]}
+    httpx_mock.add_response(url=f"{ORG}/uploads/bulk_delete", method="POST", json=respuesta)
+
+    assert cliente.esperar(cliente.pv.uploads.bulk_delete("org1", {"ids": ["up1", "up2"]})) == respuesta
+    assert cuerpo(unica(httpx_mock)) == {"ids": ["up1", "up2"]}
+
+
+def test_borra_en_lote_por_filtro_con_la_fecha_en_iso(
+    cliente: ClienteDePrueba, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(
+        url=f"{ORG}/uploads/bulk_delete", method="POST", json={**BORRADO, "dry_run": True}
+    )
+    filtro = {
+        "file_type": "video",
+        "before": datetime(2026, 11, 1, tzinfo=timezone.utc),
+        "unused": True,
+        # El 0 y el `False` son valores, no huecos.
+        "min_size": 0,
+        "ai_generated": False,
+    }
+
+    cliente.esperar(
+        cliente.pv.uploads.bulk_delete("org1", {"filter": filtro, "scope": "mine", "dry_run": True})
+    )
+
+    assert cuerpo(unica(httpx_mock)) == {
+        "filter": {**filtro, "before": "2026-11-01T00:00:00+00:00"},
+        "scope": "mine",
+        "dry_run": True,
+    }
+    # Y el filtro de quien llama no se toca: es el mismo que va a usar en la llamada de verdad.
+    assert isinstance(filtro["before"], datetime)
+
+
+@pytest.mark.parametrize("valor", [None, "", "  "], ids=["none", "vacio", "en_blanco"])
+def test_un_filtro_sin_valor_no_llega_a_borrar(cliente: ClienteDePrueba, valor: object) -> None:
+    """Un valor que se perdio por el camino no puede acabar en un borrado sin ese filtro. El servidor
+    tambien lo rechaza (813); aqui no sale NINGUNA peticion (no hay mock), ni con `dry_run`.
+    """
+    cuerpo_malo: Any = {"filter": {"file_type": "video", "older_than": valor}, "dry_run": True}
+    with pytest.raises(TypeError, match="older_than"):
+        cliente.esperar(cliente.pv.uploads.bulk_delete("org1", cuerpo_malo))
+
+
+def test_el_tope_de_subida_del_dia_dice_cuanto_falta(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    """Sale 429 con un `Retry-After` de horas: se levanta con el dato dentro, no se espera."""
+    httpx_mock.add_response(
+        url=f"{ORG}/uploads",
+        method="POST",
+        status_code=429,
+        headers={"retry-after": "51000"},
+        json={"code": 815, "message": "Daily upload limit reached", "data": {"retry_after": 51000}},
+    )
+
+    with pytest.raises(FileError) as fallo:
+        cliente.esperar(cliente.pv.uploads.create("org1", BYTES, filename="promo.jpg"))
+
+    assert fallo.value.code == 815
+    assert fallo.value.retry_after == 51000

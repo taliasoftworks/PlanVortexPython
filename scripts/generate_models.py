@@ -142,6 +142,10 @@ OPCIONES: tuple[str, ...] = (
     # `id_account` cambia de forma este donde se lee, y no solo en la documentacion.
     "--use-schema-description",
     "--use-field-description",
+    # Un esquema con `additionalProperties: false` (el filtro de los ficheros) sale por defecto como
+    # `TypedDict(closed=True)`, que es la PEP 728: no esta en `typing` hasta Python 3.15 y mypy no lo
+    # entiende. Sin el, una clave de mas en un literal la sigue rechazando mypy igual.
+    "--no-use-closed-typed-dict",
 )
 
 

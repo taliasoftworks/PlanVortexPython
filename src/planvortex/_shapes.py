@@ -28,6 +28,7 @@ from typing import Any, Literal, TypeAlias
 from planvortex._generated.models import (
     Account,
     ClientsClient,
+    DailyUpload,
     DashboardPublicationsSummary,
     Organization,
     PlanData,
@@ -129,11 +130,13 @@ class OrganizationUse(TypedDict):
     using (itself plus the folders without a plan that spend from it), the figure the server checks
     before letting one more account in, so every organization in a pool shows the same one.
     ``own_use`` is this organization on its own; a server older than November 2026 does not send it.
+    ``daily_upload`` belongs to the client: all its organizations share it.
     """
 
     actual_use: NotRequired[PlanUseData]
     actual_asigned: NotRequired[PlanData]
     own_use: NotRequired[PlanUseData]
+    daily_upload: NotRequired[DailyUpload]
 
 
 # =================================================================================================
@@ -395,6 +398,10 @@ class PublicationInput(TypedDict):
     """Defaults to ``profile``. Not every network takes every type and a bad pair is error 923."""
     state: NotRequired[Literal["ready", "withErrors", "sended", "draft", "publishing"]]
     """Send ``draft`` to store it without publishing. Omitted, it is resolved automatically."""
+    expired_files: NotRequired[None]
+    """Only ``None``, and only when updating: it accepts that the files the publication lost
+    (its ``expired_files``) are gone, so that it can go out without them. Changing its files, its text
+    or its title does the same."""
 
 
 # =================================================================================================
@@ -417,6 +424,44 @@ class UploadUpdate(TypedDict):
     planner generated cannot be unmarked (error ``811``)."""
     ai_tool: NotRequired[str]
     """The AI tool, if you know it («ElevenLabs»). Up to 100 characters."""
+
+
+class UploadsFilter(TypedDict):
+    """Which files, the same in ``uploads.list`` and in ``uploads.bulk_delete``. They combine with each
+    other, and a value that does not fit is an ``813``, never a filter silently ignored.
+
+    Written by hand on top of the generated type for the same reason as :class:`PublicationInput`:
+    ``before`` also takes a ``datetime``. The parity test checks that it is the only difference.
+    """
+
+    file_type: NotRequired[Literal["image", "video"]]
+    q: NotRequired[str]
+    """Part of the file name, case-insensitive."""
+    older_than: NotRequired[int]
+    """Uploaded more than this many days ago."""
+    before: NotRequired[datetime | str]
+    """Uploaded before this date. A ``datetime`` **has to carry a timezone**; a string is ISO-8601."""
+    unused: NotRequired[bool]
+    """``True``: only files that no pending publication uses. ``False`` does not filter."""
+    ai_generated: NotRequired[bool]
+    """``True``: only files marked as made with AI. ``False``: only the rest."""
+    min_size: NotRequired[int]
+    """At least this many bytes."""
+    expires_within: NotRequired[int]
+    """Only files that will be deleted within this many days if nobody uses them before."""
+
+
+class BulkDeleteInput(TypedDict):
+    """What ``uploads.bulk_delete`` deletes: ``ids`` or ``filter``, one of the two and never both."""
+
+    ids: NotRequired[list[str]]
+    """Up to 500. One that does not exist comes back in ``skipped`` with code ``806``."""
+    filter: NotRequired[UploadsFilter]
+    """Everything that matches. A filter the whole library matches is error ``814``."""
+    scope: NotRequired[Literal["mine", "organization"]]
+    """Whose files, for a signed-in user, also with ``ids``. An app always reaches every file."""
+    dry_run: NotRequired[bool]
+    """``True``: say what would be deleted, without deleting it."""
 
 
 class ImportFile(TypedDict):
@@ -578,6 +623,7 @@ __all__ = [
     "AccountConnectResponse",
     "AccountUpdate",
     "AiPlanRegenerateResult",
+    "BulkDeleteInput",
     "ClientUpdate",
     "ClientWithOrganizations",
     "CommentReplyResult",
@@ -601,4 +647,5 @@ __all__ = [
     "TelegramBotAuthorization",
     "TopPublicationsResult",
     "UploadUpdate",
+    "UploadsFilter",
 ]

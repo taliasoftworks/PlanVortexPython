@@ -109,6 +109,53 @@ async with AsyncPlanVortex() as pv:
         ...
 ```
 
+## The file library
+
+Files do not stay forever. One that nobody uses is deleted 30, 60 or 90 days after its last use,
+depending on the plan, and `cleanup_date` says when. Files in a scheduled publication have no date,
+because they are kept until it goes out. So upload close to when you publish: an `_id` stored for
+months may point to a file that is gone. A draft does not keep its files alive, and a publication
+that lost one is not sent: it ends in `withErrors` with `2509`, and what it lost is in
+`expired_files`.
+
+```python
+# What will be deleted in the next 7 days if nobody uses it
+expiring = pv.uploads.list(org_id, expires_within=7, sort="cleanup_date")
+
+# Space used, what is about to expire and what has been uploaded today
+summary = pv.uploads.summary(org_id)
+print(summary["pool"], summary["expiring_soon"], summary["daily_upload"])
+```
+
+The filters of `list` also choose what `bulk_delete` deletes. Deleted files cannot be recovered, so
+run it with `dry_run` first: the answer is the same and nothing is deleted.
+
+```python
+from planvortex.types import UploadsFilter
+
+# Videos uploaded more than 90 days ago that no pending publication uses
+unused_videos: UploadsFilter = {"file_type": "video", "older_than": 90, "unused": True}
+
+preview = pv.uploads.bulk_delete(org_id, {"filter": unused_videos, "dry_run": True})
+print(len(preview["deleted"]), "videos,", preview["freed_bytes"], "bytes")
+
+# One call deletes up to 500 files and says how many are left
+while True:
+    result = pv.uploads.bulk_delete(org_id, {"filter": unused_videos})
+    if not result["remaining"] or not result["deleted"]:
+        break
+```
+
+A file that a pending publication uses is never deleted in bulk: it comes back in `skipped` with
+code `808`. To delete it anyway, `pv.uploads.remove(org_id, upload_id, force=True)` takes it out of
+those publications too. And a filter whose value is `None` or empty, like
+`{"file_type": "video", "older_than": days}` with `days` at `None`, raises a `TypeError` that names it,
+and no request leaves.
+
+There is also a limit to what a client uploads in a day, shared by all its organizations. Past it, an
+upload is a `FileError` with code `815` and `error.retry_after` says how many seconds are left until
+it resets at midnight. Deleting files does not give it back.
+
 ## Connecting an account
 
 Connecting is the one flow the library **cannot finish on its own**: it ends with a person pressing
@@ -276,15 +323,15 @@ memorising numbers:
 
 | Codes | Family | Exception |
 |---|---|---|
-| 500-554 | `auth` | `AuthError` |
+| 500-557 | `auth` | `AuthError` |
 | 601-612 | `user` | `UserError` |
-| 700-716 | `account` | `AccountError` |
-| 800-812 | `file` | `FileError` |
+| 700-718, 2700-2799 | `account` | `AccountError` |
+| 800-815 | `file` | `FileError` |
 | 900-996, 2500-2599, 2600-2699, 2800-2899 | `publication` | `PublicationError` |
 | 1000-1003 | `general` | `PlanVortexError` |
 | 1100-1111 | `organization` | `OrganizationError` |
 | 1200-1207 | `role` | `PlanVortexError` |
-| 1300-1308, 1400-1408 | `plan_limit` | `PlanLimitError` |
+| 1300-1311, 1400-1408 | `plan_limit` | `PlanLimitError` |
 | 1500-1517 | `messaging` | `MessagingError` |
 | 1600-1601 | `contact` | `ContactError` |
 | 1900-1906 | `payment` | `PlanVortexError` |

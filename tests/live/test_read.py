@@ -83,6 +83,27 @@ def test_ficheros(live: ContextoLive) -> None:
     pagina_valida(live.pv.uploads.list(live.organization["_id"], limit=5), "uploads")
 
 
+def test_la_biblioteca_con_filtros_resumen_y_ensayo_de_borrado(live: ContextoLive) -> None:
+    """Solo lee: el borrado va con `dry_run`, que contesta lo mismo y no borra nada."""
+    organizacion = live.organization["_id"]
+    pagina = live.pv.uploads.list(
+        organizacion, file_type="image", older_than=30, unused=True, sort="size", limit=5
+    )
+    pagina_valida(pagina, "uploads (con filtros)")
+    assert all(fichero["pending_publications"] == 0 for fichero in pagina.data)
+
+    resumen = live.pv.uploads.summary(organizacion)
+    assert isinstance(resumen["pool"]["limit_bytes"], int)
+    assert isinstance(resumen["daily_upload"]["limit"], int)
+
+    ensayo = live.pv.uploads.bulk_delete(
+        organizacion,
+        {"filter": {"file_type": "image", "older_than": 30, "unused": True}, "dry_run": True},
+    )
+    assert ensayo["dry_run"] is True
+    assert len(ensayo["deleted"]) == pagina.total
+
+
 def test_publicaciones(live: ContextoLive, cuenta_que_publica: Account | None) -> None:
     pagina_valida(live.pv.publications.list(live.organization["_id"], limit=5), "publications")
 

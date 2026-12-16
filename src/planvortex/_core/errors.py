@@ -31,13 +31,18 @@ PLANVORTEX_ERROR_RANGES: tuple[ErrorRange, ...] = (
     # —545 (ritmo por plan, que sale 429) y 546 (correo sin verificar al crear una app)—, y las
     # apps dos mas —547 (el identificador de una app no se cambia) y 548 (fallo al rotar el
     # secreto, que es justo lo que estreno rotate_secret)—. Y hasta 554 desde que el selector de
-    # cuentas puede ponerlo el integrador (549-554: el modo y su sesion de conexion).
-    ErrorRange(500, 554, "auth"),
+    # cuentas puede ponerlo el integrador (549-554: el modo y su sesion de conexion). 555-557 son las
+    # pruebas del webhook de una app desde el panel.
+    ErrorRange(500, 557, "auth"),
     ErrorRange(601, 612, "user"),
     # 716: la sesion de Bluesky la esta renovando otro proceso. Es temporal, y fuera de familia no
-    # habia forma de saber que la respuesta es reintentar.
-    ErrorRange(700, 716, "account"),
-    ErrorRange(800, 812, "file"),
+    # habia forma de saber que la respuesta es reintentar. 717: el numero de WhatsApp se desconecto de
+    # la API desde la app. 718: la cuenta esta en pausa porque no cabe en el plan actual.
+    ErrorRange(700, 718, "account"),
+    # 811-812: la marca de IA de un fichero. 813-814: un filtro de la biblioteca que no vale y un
+    # borrado en lote que no dice que borrar. 815 es el TOPE DE SUBIDA DEL DIA: sale 429 con
+    # `Retry-After` hasta medianoche, y la respuesta es esperar, no borrar ficheros.
+    ErrorRange(800, 815, "file"),
     # El techo sube con el catalogo del servidor, y subir tarde no da un error: da un consejo
     # equivocado. Los codigos de Bluesky, Discord, Telegram y Threads (961-977) y los dos frenos
     # de ritmo de la fase de publicaciones ilimitadas (978, 979) nacieron por encima de 960 y
@@ -47,8 +52,9 @@ PLANVORTEX_ERROR_RANGES: tuple[ErrorRange, ...] = (
     ErrorRange(1000, 1003, "general"),
     ErrorRange(1100, 1111, "organization"),
     ErrorRange(1200, 1207, "role"),
-    # 1308 es el tope de APPS del plan, que nacio al quitar el candado de precio de la API.
-    ErrorRange(1300, 1308, "plan_limit"),
+    # 1308 es el tope de APPS del plan, que nacio al quitar el candado de precio de la API. 1309: el
+    # cliente esta suspendido. 1310 y 1311 son de contratar y de bajar de plan, en el panel.
+    ErrorRange(1300, 1311, "plan_limit"),
     ErrorRange(1400, 1408, "plan_limit"),
     # 1513 y 1514 son las plantillas de WhatsApp: el formato que Meta rechazaria sin decir por que,
     # y Meta rechazandola al crearla. Nacieron por encima del techo, la cuarta vez que pasa. 1515 y
@@ -66,9 +72,13 @@ PLANVORTEX_ERROR_RANGES: tuple[ErrorRange, ...] = (
     # cuenta del 945, y separarlos daria dos clases para el mismo «aqui no hay comentarios».
     # Los campos de publicacion que no cabian en los 9xx (2500-2507: visibilidad, ninos, y lo que
     # exige la auditoria de TikTok). Casi todos viajan en `publication_errors`, pero el 2508 se
-    # LANZA: `accounts.publish_settings()` en una red que no los tiene.
+    # LANZA: `accounts.publish_settings()` en una red que no los tiene. 2509: la publicacion ha perdido
+    # un fichero de la biblioteca, y reintentarla tal cual falla igual.
     ErrorRange(2500, 2599, "publication"),
     ErrorRange(2600, 2699, "publication"),
+    # Discord, lo que ya no cupo en los 955-960: los dos son de CONECTAR (2700 = la aplicacion no tiene
+    # dada de alta la url de vuelta; 2701 = solo se conectan canales de texto).
+    ErrorRange(2700, 2799, "account"),
     # Los comentarios de TikTok, que van por otra API (TikTok API for Business) con su propia
     # credencial: 2804 = hay que volver a activarlos, 2805 = TikTok frena a la app (temporal),
     # 2809 = TikTok mantiene oculto el comentario. Son comentarios, asi que la misma familia.
@@ -131,7 +141,7 @@ class PlanVortexError(Exception):
 
 
 class AuthError(PlanVortexError):
-    """500-554 — tokens, client apps, permissions, connect sessions.
+    """500-557 — tokens, client apps, permissions, connect sessions.
 
     Includes 501 and 522, the expired-token ones.
     """
@@ -142,11 +152,14 @@ class UserError(PlanVortexError):
 
 
 class AccountError(PlanVortexError):
-    """700-716 — social accounts: disconnected, missing permissions on the network, not refreshed."""
+    """700-718 and 2700-2799 — social accounts: disconnected, missing permissions on the network, not
+    refreshed, paused because it does not fit in the plan (718), and connecting Discord (2700, 2701)."""
 
 
 class FileError(PlanVortexError):
-    """800-812 — files: unsupported format, too large, conversion failed, and the AI mark (811, 812)."""
+    """800-815 — files: unsupported format, too large, conversion failed, the AI mark (811, 812), a
+    library filter that does not fit (813, 814) and the daily upload limit (815): that one arrives as a
+    429 with ``retry_after`` until midnight, and deleting files does not give it back."""
 
 
 class PublicationError(PlanVortexError):
@@ -174,7 +187,7 @@ class OrganizationError(PlanVortexError):
 
 
 class PlanLimitError(PlanVortexError):
-    """1300-1308 and 1400-1408 — the plan's quota, on the client or on the organization.
+    """1300-1311 and 1400-1408 — the plan's quota, on the client or on the organization.
 
     This is the error an integrator actually wants to tell apart: it is not fixed by retrying, it is
     fixed by changing plan. That is why both ranges share a class.

@@ -37,6 +37,7 @@ from planvortex._generated.models import (
     ClientsClient,
     DashboardPublicationsSummary,
     PublicationsPublicationInput,
+    UploadsUploadsFilter,
 )
 
 OPENAPI = Path(__file__).resolve().parent.parent / "openapi" / "planvortex.openapi.json"
@@ -77,6 +78,13 @@ TABLA: tuple[tuple[Any, str, str, str, tuple[str, ...]], ...] = (
         _shapes.UploadUpdate,
         "/organizations/{id_organization}/uploads/{id_upload}",
         "put",
+        "request",
+        (),
+    ),
+    (
+        _shapes.BulkDeleteInput,
+        "/organizations/{id_organization}/uploads/bulk_delete",
+        "post",
         "request",
         (),
     ),
@@ -351,6 +359,24 @@ def test_el_cuerpo_de_publicar_solo_ensancha_publish_date() -> None:
 
     # Y el ensanchado, explicito: lo del spec sigue valiendo, y ademas entra un `datetime`.
     assert _shapes.PublicationInput.__annotations__["publish_date"] == NotRequired[datetime | str]
+
+
+def test_el_filtro_de_los_ficheros_solo_ensancha_before() -> None:
+    """Lo mismo, con la otra forma escrita encima de una generada: la unica diferencia es el
+    `datetime`. Aqui un campo de mas no es una molestia: un filtro que el servidor no conoce es un 813,
+    y uno que aqui falte no se puede pedir.
+    """
+    a_mano = _shapes.UploadsFilter.__annotations__
+    generado = UploadsUploadsFilter.__annotations__
+
+    assert set(a_mano) == set(generado)
+    assert _claves(_shapes.UploadsFilter) == _claves(UploadsUploadsFilter)
+    for campo in generado:
+        if campo == "before":
+            continue
+        assert a_mano[campo] == generado[campo], f"`{campo}` ya no dice lo que dice el generado"
+
+    assert a_mano["before"] == NotRequired[datetime | str]
 
 
 def test_las_redes_que_publican_son_las_que_el_spec_enumera() -> None:

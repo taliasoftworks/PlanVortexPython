@@ -206,6 +206,18 @@ def test_los_literales_escritos_a_mano_dicen_lo_que_dice_el_spec(
     assert list(tupla) == ESQUEMAS[esquema]["properties"][campo]["enum"]
 
 
+@pytest.mark.parametrize(
+    ("literal", "parametro"),
+    [(types.UploadScope, "scope"), (types.UploadSort, "sort")],
+    ids=["scope", "sort"],
+)
+def test_los_literales_de_la_biblioteca_dicen_lo_que_dice_el_listado(literal: Any, parametro: str) -> None:
+    """Estos dos salen de los PARAMETROS de `GET .../uploads`, que tampoco tienen esquema propio."""
+    listado = SPEC["paths"]["/organizations/{id_organization}/uploads"]["get"]["parameters"]
+    del_spec = next(entrada for entrada in listado if entrada.get("name") == parametro)
+    assert list(get_args(literal)) == del_spec["schema"]["enum"]
+
+
 def test_la_plantilla_que_se_manda_es_la_misma_que_la_que_se_lee() -> None:
     """El spec declara el mismo enum en TRES sitios: la ficha del catalogo, el cuerpo de crear y el
     plan guardado. Son tres copias, y una copia que derive es una plantilla que se puede pedir y no

@@ -1,6 +1,6 @@
 """An organization's file library: what gets attached to a publication.
 
-THREE WARNINGS THAT SAVE AN AFTERNOON:
+FOUR WARNINGS THAT SAVE AN AFTERNOON:
 
 1. **``public_path`` expires.** It is a signed URL, not a permanent link: it stays byte-identical
    within the same hour — caching it that long is correct — and stops serving afterwards. Storing it
@@ -10,20 +10,38 @@ THREE WARNINGS THAT SAVE AN AFTERNOON:
    (see ``_core/files.py``).
 3. **The caps are the server's**: 5 MB per image and 200 MB per video, plus the organization's
    storage quota. All three are checked against the bytes that actually arrive, so a big file fails
-   halfway through the upload with an 802, an 803 or an 804 — not before starting.
+   halfway through the upload with an 802, an 803 or an 804 — not before starting. There is also a
+   limit to what a client uploads IN A DAY (815, with ``error.retry_after`` until midnight):
+   deleting files does not give it back.
+4. **A file nobody uses expires**, 30, 60 or 90 days after its last use depending on the plan. This
+   is not storage, and keeping an ``_id`` to use it months later ends in a 2509: upload it again.
+   What is in a scheduled publication never expires (``cleanup_date``).
 
 THIS FILE IS THE SOURCE OF ``resources_sync/uploads.py``.
 """
 
 from __future__ import annotations
 
+import builtins
 from collections.abc import AsyncIterator, Sequence
+from datetime import datetime
+from typing import Any, Literal
 
 from planvortex._core.files import FileSource, upload_part
 from planvortex._core.pagination import Page, PageParams
-from planvortex._shapes import ImportFile, ImportResult, UploadUpdate
+from planvortex._core.query import format_datetime
+from planvortex._shapes import BulkDeleteInput, ImportFile, ImportResult, UploadUpdate
 from planvortex.resources.base import AsyncResource, require_id
-from planvortex.types import Upload
+from planvortex.types import (
+    BulkDeleteResult,
+    FileType,
+    LibraryUpload,
+    Upload,
+    UploadPublication,
+    UploadScope,
+    UploadSort,
+    UploadsSummary,
+)
 
 
 class AsyncUploadsResource(AsyncResource):
@@ -82,19 +100,59 @@ class AsyncUploadsResource(AsyncResource):
         self,
         id_organization: str,
         *,
+        file_type: FileType | None = None,
+        q: str | None = None,
+        older_than: int | None = None,
+        before: datetime | str | None = None,
+        unused: bool | None = None,
+        ai_generated: bool | None = None,
+        min_size: int | None = None,
+        expires_within: int | None = None,
+        scope: UploadScope | None = None,
+        sort: UploadSort | None = None,
+        order: Literal["asc", "desc"] | None = None,
         limit: int | None = None,
         offset: int | None = None,
         timeout: float | None = None,
-    ) -> Page[Upload]:
-        """The library's files.
+    ) -> Page[LibraryUpload]:
+        """The library's files, with filters that combine with each other. ``total`` counts what
+        matches them.
+
+        .. code-block:: python
+
+            # videos over 50 MB that no pending publication uses, the biggest first
+            await pv.uploads.list(org_id, file_type="video", min_size=50_000_000, unused=True, sort="size")
+            # what will be deleted by itself in the next 7 days
+            await pv.uploads.list(org_id, expires_within=7, sort="cleanup_date")
+
+        - ``q`` is part of the file name; ``older_than``, days since it was uploaded; ``min_size``, bytes.
+          ``before`` takes a ``datetime`` **with a timezone** or an ISO-8601 string.
+        - ``ai_generated=False`` is a filter too: only the ones NOT marked as made with AI.
+        - ``scope`` is whose files, for a signed-in user. An app always sees every file.
+        - Without ``order``, the newest and the biggest first, names from A to Z, and what is deleted
+          sooner first.
 
         The crops the platform makes for itself (``is_temporal``) are not here, and neither are video
         covers, which are another upload and travel inside theirs.
         """
-        pagina: Page[Upload] = await self._list(
+        pagina: Page[LibraryUpload] = await self._list(
             f"{self._organization_path(id_organization)}/uploads",
             "uploads",
-            {"limit": limit, "offset": offset},
+            {
+                "file_type": file_type,
+                "q": q,
+                "older_than": older_than,
+                "before": before,
+                "unused": unused,
+                "ai_generated": ai_generated,
+                "min_size": min_size,
+                "expires_within": expires_within,
+                "scope": scope,
+                "sort": sort,
+                "order": order,
+                "limit": limit,
+                "offset": offset,
+            },
             timeout=timeout,
         )
         return pagina
@@ -103,21 +161,82 @@ class AsyncUploadsResource(AsyncResource):
         self,
         id_organization: str,
         *,
+        file_type: FileType | None = None,
+        q: str | None = None,
+        older_than: int | None = None,
+        before: datetime | str | None = None,
+        unused: bool | None = None,
+        ai_generated: bool | None = None,
+        min_size: int | None = None,
+        expires_within: int | None = None,
+        scope: UploadScope | None = None,
+        sort: UploadSort | None = None,
+        order: Literal["asc", "desc"] | None = None,
         limit: int | None = None,
         offset: int | None = None,
         timeout: float | None = None,
-    ) -> AsyncIterator[Upload]:
-        """The library's files, chaining pages."""
+    ) -> AsyncIterator[LibraryUpload]:
+        """The library's files, chaining pages, with the filters of :meth:`list`.
 
-        async def buscar(params: PageParams) -> Page[Upload]:
-            return await self.list(id_organization, limit=params.limit, offset=params.offset, timeout=timeout)
+        Do not delete what you are walking over: every deletion shifts the next page and skips files.
+        That is what :meth:`bulk_delete` is for.
+        """
+
+        async def buscar(params: PageParams) -> Page[LibraryUpload]:
+            return await self.list(
+                id_organization,
+                file_type=file_type,
+                q=q,
+                older_than=older_than,
+                before=before,
+                unused=unused,
+                ai_generated=ai_generated,
+                min_size=min_size,
+                expires_within=expires_within,
+                scope=scope,
+                sort=sort,
+                order=order,
+                limit=params.limit,
+                offset=params.offset,
+                timeout=timeout,
+            )
 
         return self._iterate_pages(buscar, limit=limit, offset=offset)
 
-    async def get(self, id_organization: str, id_upload: str, *, timeout: float | None = None) -> Upload:
+    async def get(
+        self, id_organization: str, id_upload: str, *, timeout: float | None = None
+    ) -> LibraryUpload:
         """One file. Ask for it again whenever you need a ``public_path`` that still works."""
-        fichero: Upload = await self._one(self._path(id_organization, id_upload), "upload", timeout=timeout)
+        fichero: LibraryUpload = await self._one(
+            self._path(id_organization, id_upload), "upload", timeout=timeout
+        )
         return fichero
+
+    async def publications(
+        self, id_organization: str, id_upload: str, *, timeout: float | None = None
+    ) -> builtins.list[UploadPublication]:
+        """The publications that use this file and have not gone out yet, the earliest first. They are
+        what makes deleting it answer an ``808``.
+
+        It also comes back empty when whoever asks cannot read publications: how many there are is
+        always in the file's ``pending_publications``.
+        """
+        pendientes: builtins.list[UploadPublication] = await self._one(
+            self._path(id_organization, id_upload), "publications", timeout=timeout
+        )
+        return pendientes
+
+    async def summary(
+        self, id_organization: str, *, scope: UploadScope | None = None, timeout: float | None = None
+    ) -> UploadsSummary:
+        """What the library takes up, what expires in the next 7 days and what was uploaded today.
+
+        ``scope`` only changes whose files ``expiring_soon`` counts.
+        """
+        resumen: UploadsSummary = await self._get(
+            f"{self._organization_path(id_organization)}/uploads/summary", {"scope": scope}, timeout=timeout
+        )
+        return resumen
 
     async def update(
         self, id_organization: str, id_upload: str, body: UploadUpdate, *, timeout: float | None = None
@@ -141,16 +260,51 @@ class AsyncUploadsResource(AsyncResource):
         force: bool = False,
         timeout: float | None = None,
     ) -> None:
-        """Delete a file.
+        """Delete a file, and with a video its cover too. It cannot be undone.
 
-        With ``force`` it goes even if a publication still points at it; without it, a file in use is
-        kept and only taken out of the library.
+        If a publication that has not gone out yet uses it, it is not deleted: error ``808``, with
+        which ones in ``error.data["publications"]``. With ``force`` it is deleted anyway and taken out
+        of all of them, which will go out without it, or fail if the network requires a file. To
+        delete several, :meth:`bulk_delete`.
         """
         await self._delete(
             self._path(id_organization, id_upload),
             {"force_delete": True} if force else None,
             timeout=timeout,
         )
+
+    async def bulk_delete(
+        self, id_organization: str, body: BulkDeleteInput, *, timeout: float | None = None
+    ) -> BulkDeleteResult:
+        """Delete several files at once: a list of ``ids``, or everything that matches a ``filter``.
+        **It cannot be undone**, so try it first with ``dry_run``: same answer, nothing deleted.
+
+        .. code-block:: python
+
+            unused_videos: UploadsFilter = {"file_type": "video", "older_than": 90, "unused": True}
+            preview = await pv.uploads.bulk_delete(org_id, {"filter": unused_videos, "dry_run": True})
+            print(len(preview["deleted"]), "videos,", preview["freed_bytes"], "bytes")
+
+            while True:
+                result = await pv.uploads.bulk_delete(org_id, {"filter": unused_videos})
+                if not result["remaining"] or not result["deleted"]:
+                    break
+
+        - What a pending publication uses is **never** deleted here: it comes back in ``skipped`` with
+          the ``808``. To force it, :meth:`remove` with ``force``, one at a time.
+        - Each call deletes 500 files at most: what is left is in ``remaining``.
+        - ``ids`` and ``filter`` together, or neither, is an ``814``, and so is a filter the whole
+          library matches. A key that does not exist is an ``813``.
+
+        And a filter WITH NO VALUE never leaves: ``{"file_type": "video", "older_than": days}`` with
+        ``days`` at ``None`` is a ``TypeError`` that names it, and not a deletion without that filter.
+        """
+        borrado: BulkDeleteResult = await self._post(
+            f"{self._organization_path(id_organization)}/uploads/bulk_delete",
+            _bulk_delete_body(body),
+            timeout=timeout,
+        )
+        return borrado
 
     async def import_files(
         self,
@@ -195,6 +349,27 @@ class AsyncUploadsResource(AsyncResource):
     def _path(self, id_organization: str, id_upload: str) -> str:
         fichero = require_id(id_upload, "id_upload")
         return f"{self._organization_path(id_organization)}/uploads/{fichero}"
+
+
+def _bulk_delete_body(body: BulkDeleteInput) -> dict[str, Any]:
+    """The body as it travels: dates in ISO-8601 with their offset, and no filter left empty.
+
+    In a listing an empty filter only brings too many results. Here they are deleted.
+    """
+    cuerpo: dict[str, Any] = dict(body)
+    filtro = body.get("filter")
+    if filtro is not None:
+        cuerpo["filter"] = {clave: _filter_value(clave, valor) for clave, valor in filtro.items()}
+    return cuerpo
+
+
+def _filter_value(name: str, value: object) -> object:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        raise TypeError(
+            f"filter[{name!r}] has no value ({value!r}), and the files would be deleted without that "
+            "filter. Give it one or take it out."
+        )
+    return format_datetime(value, field=name) if isinstance(value, datetime) else value
 
 
 def _ai_fields(ai_generated: bool | None, ai_tool: str | None) -> dict[str, str]:

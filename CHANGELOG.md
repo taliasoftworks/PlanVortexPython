@@ -6,6 +6,48 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-16
+
+### Added
+
+- **Filters for the file library.** `uploads.list()` and `uploads.iterate()` (`aiterate()` in the
+  asynchronous client) take `file_type`, `q`, `older_than`, `before` (a `datetime` with a timezone or
+  an ISO string), `unused`, `ai_generated`, `min_size` and `expires_within`, plus `scope`, `sort`
+  and `order`. Each file says how many publications that have not gone out use it
+  (`pending_publications`) and when it will be deleted if nobody uses it (`cleanup_date`).
+- **`uploads.bulk_delete()`**: up to 500 files in one call, by `ids` or by `filter`. With `dry_run` it
+  says what would be deleted without deleting anything. A file that a pending publication uses is
+  never deleted: it comes back in `skipped` with code `808`. A filter whose value is `None` or blank
+  raises a `TypeError` that names it, and no request leaves.
+- **`uploads.summary()`**: the space used by the organization and by its pool, what expires in the
+  next 7 days and what has been uploaded today.
+- **`uploads.publications()`**: the publications that use a file and have not gone out yet.
+- `organizations.use()` also returns `daily_upload`: what the client has uploaded today and its
+  daily limit.
+- `expired_files` on `Publication`: the files a draft or failed publication lost because they
+  expired. It is not sent while there is any. Change its files or its text, or send
+  `{"expired_files": None}` to publish it without them.
+- New types `LibraryUpload`, `UploadsFilter`, `UploadScope`, `UploadSort`, `UploadPublication`,
+  `UploadsSummary`, `DailyUpload`, `BulkDeleteInput` and `BulkDeleteResult`.
+
+### Changed
+
+- **Files that nobody uses expire**, on every plan: 30, 60 or 90 days after their last use. The ones
+  in a scheduled publication are kept until it goes out.
+- **Uploads have a daily limit per client**: 1 GB for each account of the plan, or 1 GB in total on
+  the free plan. Past it they answer `815`, a `FileError` whose `retry_after` says how long until
+  midnight. The package does not wait for it.
+- The error classes cover the codes the API has added: `AuthError` up to 557, `AccountError` up to 718
+  and the 2700s (connecting Discord), `FileError` up to 815 and `PlanLimitError` up to 1311.
+
+### Fixed
+
+- The documentation of `uploads.remove()` said that a file in use was kept and only taken out of the
+  library. It is an `808`, with the publications that use it in `error.data["publications"]`, and
+  `force` deletes it and takes it out of all of them.
+- The documentation of `UploadUpdate` still said that leaving `cover_offset` out cleared it. Only what
+  you send changes.
+
 ## [0.26.0] - 2026-12-14
 
 ### Added

@@ -355,6 +355,21 @@ def test_cada_rango_del_catalogo_cae_en_su_clase() -> None:
     assert error_class_for_code(546).__name__ == "AuthError"
     assert error_class_for_code(1408).__name__ == "PlanLimitError"
     assert error_class_for_code(2299).__name__ == "IntegrationError"
+    # La biblioteca de ficheros: 813 (un filtro que no vale), 814 (un borrado que no dice que borrar)
+    # y 815, el tope de subida del dia. El 2509 es su otra cara —la publicacion perdio un fichero que
+    # caduco— y por eso va con las publicaciones.
+    assert error_class_for_code(813).__name__ == "FileError"
+    assert error_class_for_code(814).__name__ == "FileError"
+    assert error_class_for_code(815).__name__ == "FileError"
+    assert error_class_for_code(2509).__name__ == "PublicationError"
+    # Los que habian ido naciendo por encima del techo de su rango: las pruebas del webhook de una
+    # app (555-557), una cuenta en pausa (718), un cliente suspendido (1309) y conectar Discord.
+    assert error_class_for_code(557).__name__ == "AuthError"
+    assert error_class_for_code(718).__name__ == "AccountError"
+    assert error_class_for_code(1309).__name__ == "PlanLimitError"
+    assert error_class_for_code(1311).__name__ == "PlanLimitError"
+    assert error_class_for_code(2700).__name__ == "AccountError"
+    assert error_class_for_code(2701).__name__ == "AccountError"
     # Los comentarios que no cupieron en 945-948. El 2600 es la version por CUENTA del 945 (un
     # perfil personal de LinkedIn no tiene bandeja) y sale con la misma clase que el.
     assert error_class_for_code(945).__name__ == "PublicationError"
