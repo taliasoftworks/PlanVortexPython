@@ -130,12 +130,15 @@ class OrganizationUse(TypedDict):
     using (itself plus the folders without a plan that spend from it), the figure the server checks
     before letting one more account in, so every organization in a pool shows the same one.
     ``own_use`` is this organization on its own; a server older than November 2026 does not send it.
+    ``children_asigned`` is what the organizations below already have as a plan of their own, and so the
+    least this one's own plan can be: less answers ``1400``, ``1404``, ``1407`` or ``1408``.
     ``daily_upload`` belongs to the client: all its organizations share it.
     """
 
     actual_use: NotRequired[PlanUseData]
     actual_asigned: NotRequired[PlanData]
     own_use: NotRequired[PlanUseData]
+    children_asigned: NotRequired[PlanData]
     daily_upload: NotRequired[DailyUpload]
 
 
@@ -482,9 +485,9 @@ class ImportFile(TypedDict):
 class ImportFileError(TypedDict):
     """One file that did not get in, and why. The code is a PlanVortex code, never an HTTP status.
 
-    ``800``/``801`` invalid format · ``802`` image over 5 MB · ``803`` video over 200 MB · ``804``
-    the organization's storage quota is exhausted · ``805`` neither an image nor a video · ``2204``
-    the provider has no bytes to give, which is what a native Google document is.
+    ``800``/``801`` invalid format · ``802`` image over 5 MB · ``803`` video over 200 MB · ``805``
+    neither an image nor a video · ``815`` the client's daily upload limit · ``2204`` the provider has
+    no bytes to give, which is what a native Google document is.
     """
 
     external_id: NotRequired[str]

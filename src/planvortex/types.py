@@ -347,10 +347,17 @@ share assigned to it.
 
 CAREFUL WITH THE SUM: what is assigned to a client's organizations can never exceed what the client
 has contracted — asking for more comes back as a 1400-1408.
+
+STORAGE IS NOT HERE: no plan limits how much space the files take up. What stops an upload is the
+daily limit (:data:`DailyUpload`), and files nobody uses expire.
 """
 
 PlanUseData: TypeAlias = _models.PlanUseData
-"""What is being CONSUMED right now: a :data:`PlanData` plus ``publications``.
+"""What is being CONSUMED right now: a :data:`PlanData` plus ``publications``, ``users`` and
+``space``.
+
+``space`` is what the files take up, in BYTES, and it is information: there is no limit to compare it
+against.
 
 ``publications`` is a METRIC, not a quota — publications are unlimited on every plan — so there is
 no ceiling to compare it against: do not draw it as a bar. What throttles whoever publishes too
@@ -612,9 +619,9 @@ UploadsFilter: TypeAlias = _shapes.UploadsFilter
 UploadsSummary: TypeAlias = _models.UploadsUploadsSummary
 """What an organization's library takes up, in bytes, and what is about to expire.
 
-``organization`` is this one alone; ``pool``, the space allowance it spends from, which it may share
-with others. It counts the files of every member, covers included, so adding up the sizes of the
-listing can give less.
+It is information: no plan limits the space. ``organization`` is this one alone; ``pool``, every
+organization that shares a plan with it. It counts the files of every member, covers included, so
+adding up the sizes of the listing can give less.
 """
 
 DailyUpload: TypeAlias = _models.DailyUpload

@@ -112,6 +112,16 @@ def test_use_trae_own_use_lo_de_esta_organizacion_sola(
     assert uso == {"actual_use": {"accounts": 3}, "own_use": {"accounts": 1}}
 
 
+def test_use_trae_lo_que_ya_tienen_las_hijas(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    """`children_asigned`: el minimo del plan de esta organizacion, que no se puede bajar de ahi."""
+    hijas = {"accounts": 3, "integrations": 0}
+    httpx_mock.add_response(
+        url=f"{ORG}?getUse=true", json={"organization": {**ORGANIZACION, "children_asigned": hijas}}
+    )
+
+    assert cliente.esperar(cliente.pv.organizations.use("org1")) == {"children_asigned": hijas}
+
+
 def test_use_trae_lo_subido_hoy(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
     """El tope de subida al dia es del cliente: lo comparten todas sus organizaciones."""
     subido = {"used": 120_000_000, "limit": 1_000_000_000, "resets_at": "2026-12-16T23:00:00.000Z"}

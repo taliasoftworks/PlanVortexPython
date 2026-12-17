@@ -122,7 +122,7 @@ that lost one is not sent: it ends in `withErrors` with `2509`, and what it lost
 # What will be deleted in the next 7 days if nobody uses it
 expiring = pv.uploads.list(org_id, expires_within=7, sort="cleanup_date")
 
-# Space used, what is about to expire and what has been uploaded today
+# What the files take up, what is about to expire and what has been uploaded today
 summary = pv.uploads.summary(org_id)
 print(summary["pool"], summary["expiring_soon"], summary["daily_upload"])
 ```
@@ -152,9 +152,10 @@ those publications too. And a filter whose value is `None` or empty, like
 `{"file_type": "video", "older_than": days}` with `days` at `None`, raises a `TypeError` that names it,
 and no request leaves.
 
-There is also a limit to what a client uploads in a day, shared by all its organizations. Past it, an
-upload is a `FileError` with code `815` and `error.retry_after` says how many seconds are left until
-it resets at midnight. Deleting files does not give it back.
+No plan limits how much space your files take up. What has a limit is how much a client uploads in a
+day: 1 GB for each account of its plan (1 GB in total on the free plan), shared by all its
+organizations. Past it, an upload is a `FileError` with code `815` and `error.retry_after` says how many
+seconds are left until it resets at midnight. Deleting files does not give it back.
 
 ## Connecting an account
 

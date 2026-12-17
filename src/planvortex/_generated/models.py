@@ -1970,16 +1970,12 @@ class PlanData(TypedDict):
     """
     The resources a plan grants. On a client it is what was contracted; on an organization, the slice of it that was assigned. The sum across all the organizations of a client can never exceed what the client has contracted.
 
-    Users are NOT here: every plan has unlimited users, so they are neither charged nor split between organizations. They are still counted, in `PlanUseData.users`. There are no `artificial_inteligence`, `whatsapp` or `stats` flags either: statistics and WhatsApp are on every plan, and what gates AI is `ai_credits` — a plan with credits has AI, and Free has zero.
+    Users are NOT here: every plan has unlimited users, so they are neither charged nor split between organizations. They are still counted, in `PlanUseData.users`. Storage is not here either: no plan limits how much space the files take up. What they take up is in `PlanUseData.space`, and a `space` sent when a plan is assigned is ignored. There are no `artificial_inteligence`, `whatsapp` or `stats` flags either: statistics and WhatsApp are on every plan, and what gates AI is `ai_credits` — a plan with credits has AI, and Free has zero.
     """
 
     accounts: int
     """
     Social accounts that may be connected.
-    """
-    space: float
-    """
-    Storage, in GB.
     """
     integrations: int
     """
@@ -1987,7 +1983,7 @@ class PlanData(TypedDict):
     """
     apps: NotRequired[int]
     """
-    Apps this plan allows: 1 on Free, 2 on Basic, 5 on Pro, 10 on Custom. Each one is a `client_id` with a secret, so each one is a key to the whole public API — which every plan has, Free included. Unlike accounts or storage this is NOT split between organizations: an app belongs to the client. On a use payload it is how many exist right now.
+    Apps this plan allows: 1 on Free, 2 on Basic, 5 on Pro, 10 on Custom. Each one is a `client_id` with a secret, so each one is a key to the whole public API — which every plan has, Free included. Unlike accounts this is NOT split between organizations: an app belongs to the client. On a use payload it is how many exist right now.
     """
     twitter_credits: NotRequired[int]
     """
@@ -2001,9 +1997,13 @@ class PlanData(TypedDict):
 
 class PlanUseData(PlanData):
     """
-    What is being consumed right now. Same shape as PlanData plus `publications` and `users`, which are counted but neither charged nor split between organizations.
+    What is being consumed right now. Same shape as PlanData plus `space`, `publications` and `users`, which are counted but neither charged nor split between organizations.
     """
 
+    space: int
+    """
+    What the stored files take up, in BYTES. A METRIC, not a quota: no plan has a storage limit, so there is nothing to compare it against. What does apply to files is the daily upload limit (`DailyUpload`) and that the ones nobody uses expire.
+    """
     publications: NotRequired[int]
     """
     Publications created in the current calendar month. A METRIC, not a quota: publications are unlimited on every plan, so there is no limit to compare it against. What throttles publishing is rate, not plan — see the per-hour and per-network daily caps.
@@ -2887,11 +2887,10 @@ class Organization1(TypedDict):
 
 class Pool(TypedDict):
     """
-    The allowance this organization spends from, shared with the organizations that have no plan of their own under the same owner.
+    What the files of every organization sharing a plan with this one take up.
     """
 
     used_bytes: int
-    limit_bytes: int
 
 
 class ExpiringSoon(TypedDict):
@@ -2916,7 +2915,7 @@ class UploadsUploadsSummary(TypedDict):
     """
     pool: Pool
     """
-    The allowance this organization spends from, shared with the organizations that have no plan of their own under the same owner.
+    What the files of every organization sharing a plan with this one take up.
     """
     retention_days: int | None
     """
@@ -3895,6 +3894,10 @@ class Organization(TypedDict):
     own_use: NotRequired[PlanUseData]
     """
     What THIS organization uses on its own, without the folders it shares a plan with. **Only present with `getUse=true`.** `actual_use` is the consumption of the whole pool this organization draws from (the same figure the server checks before letting one more account in), so every organization without a plan of its own shows the same `actual_use`; `own_use` is what hangs from this one. Adding up the `own_use` of the organizations that share a pool gives that pool's `actual_use`. On an organization with a plan of its own and no folders below it, both are the same.
+    """
+    children_asigned: NotRequired[PlanData]
+    """
+    What the organizations below this one already have as a plan of their own, counting through the ones that have none. It is the minimum for this organization's own plan: giving it less answers `1400`, `1404`, `1407` or `1408`, with the figure in `data.children_asigned`. **Only present with `getUse=true`.**
     """
     actual_asigned: NotRequired[PlanData]
     """

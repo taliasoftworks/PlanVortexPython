@@ -93,7 +93,7 @@ def test_la_biblioteca_con_filtros_resumen_y_ensayo_de_borrado(live: ContextoLiv
     assert all(fichero["pending_publications"] == 0 for fichero in pagina.data)
 
     resumen = live.pv.uploads.summary(organizacion)
-    assert isinstance(resumen["pool"]["limit_bytes"], int)
+    assert isinstance(resumen["pool"]["used_bytes"], int)
     assert isinstance(resumen["daily_upload"]["limit"], int)
 
     ensayo = live.pv.uploads.bulk_delete(

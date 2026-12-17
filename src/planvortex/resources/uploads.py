@@ -8,11 +8,10 @@ FOUR WARNINGS THAT SAVE AN AFTERNOON:
 2. **The type is decided by the ``content-type`` you send**, not by the content and not by the
    extension. The library guesses it from the name; if the name has no extension, pass it
    (see ``_core/files.py``).
-3. **The caps are the server's**: 5 MB per image and 200 MB per video, plus the organization's
-   storage quota. All three are checked against the bytes that actually arrive, so a big file fails
-   halfway through the upload with an 802, an 803 or an 804 — not before starting. There is also a
-   limit to what a client uploads IN A DAY (815, with ``error.retry_after`` until midnight):
-   deleting files does not give it back.
+3. **The caps are the server's**: 5 MB per image and 200 MB per video. They are checked against the
+   bytes that actually arrive, so a big file fails halfway through the upload with an 802 or an 803 —
+   not before starting. Space has no limit on any plan, but what a client uploads IN A DAY does (815,
+   with ``error.retry_after`` until midnight): deleting files does not give it back.
 4. **A file nobody uses expires**, 30, 60 or 90 days after its last use depending on the plan. This
    is not storage, and keeping an ``_id`` to use it months later ends in a 2509: upload it again.
    What is in a scheduled publication never expires (``cleanup_date``).

@@ -318,7 +318,7 @@ def test_el_resumen_viene_sin_sobre(cliente: ClienteDePrueba, httpx_mock: HTTPXM
             "covers": {"files": 1, "bytes": 50},
             "temporal": {"files": 1, "bytes": 50},
         },
-        "pool": {"used_bytes": 900, "limit_bytes": 3_000_000_000},
+        "pool": {"used_bytes": 900},
         "retention_days": 60,
         "expiring_soon": {"count": 1, "bytes": 750},
         "daily_upload": {"used": 800, "limit": 2_000_000_000, "resets_at": "2026-12-16T23:00:00.000Z"},

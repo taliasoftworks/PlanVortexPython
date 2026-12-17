@@ -218,6 +218,14 @@ def test_los_literales_de_la_biblioteca_dicen_lo_que_dice_el_listado(literal: An
     assert list(get_args(literal)) == del_spec["schema"]["enum"]
 
 
+def test_el_espacio_es_consumo_y_no_un_limite() -> None:
+    """Ningun plan limita el espacio desde diciembre de 2026: `space` es lo que ocupan los ficheros,
+    esta solo en el consumo, y ni se lee ni se manda como limite."""
+    assert "space" not in types.PlanData.__annotations__
+    assert "space" in types.PlanUseData.__required_keys__
+    assert set(models.Pool.__annotations__) == {"used_bytes"}
+
+
 def test_la_plantilla_que_se_manda_es_la_misma_que_la_que_se_lee() -> None:
     """El spec declara el mismo enum en TRES sitios: la ficha del catalogo, el cuerpo de crear y el
     plan guardado. Son tres copias, y una copia que derive es una plantilla que se puede pedir y no

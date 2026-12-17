@@ -6,6 +6,33 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-17
+
+No plan limits how much space files take up any more, so the storage limit leaves the types.
+
+### Removed
+
+- **Breaking, `space` is no longer in `PlanData`**: it is gone from `organizations.limits()`, from
+  `plan_data`, from `actual_asigned` and from `limits` in `dashboard.use()`. A server from before
+  this change still sends it; the current one does not, so `limits["space"]` raises a `KeyError`.
+- **Breaking, `limit_bytes` is no longer in the `pool` of `UploadsSummary`**. `used_bytes` stays.
+- **Breaking, `actual_plan` does not take `space`** when you create or update an organization. The
+  type used to require it; the server ignores it, so nothing fails at run time, but a type checker
+  asks you to delete it.
+
+### Added
+
+- `children_asigned` on `Organization` with `get_use=True`, and in `organizations.use()`: what the
+  organizations below this one already have as a plan of their own. A plan smaller than that is
+  rejected with `1400`, `1404`, `1407` or `1408`, and the figure comes in `error.data`.
+
+### Changed
+
+- `space` in `PlanUseData` (`actual_use` and `own_use`) is always there and is what the files take
+  up, in **bytes**. It is information: there is no limit to compare it with.
+- The server no longer answers `804`, `1306`, `1402` or `1403`. Their numbers are not reused and the
+  error classes still cover them. What stops an upload is the daily limit, `815`.
+
 ## [0.27.0] - 2026-12-16
 
 ### Added

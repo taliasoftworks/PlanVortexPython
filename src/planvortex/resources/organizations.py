@@ -37,8 +37,9 @@ class AsyncOrganizationsResource(AsyncResource):
     ) -> Organization:
         """One organization's record.
 
-        ``get_use`` also brings ``actual_use``, ``own_use`` and ``actual_asigned``, which cost an
-        aggregation over everything underneath: do not ask for them out of habit.
+        ``get_use`` also brings ``actual_use``, ``own_use``, ``actual_asigned``, ``children_asigned`` and
+        ``daily_upload``, which cost an aggregation over everything underneath: do not ask for them out
+        of habit.
         """
         organizacion: Organization = await self._one(
             self._path(id_organization),
@@ -144,9 +145,10 @@ class AsyncOrganizationsResource(AsyncResource):
         rest of the dashboard there is ``pv.dashboard``.
 
         ``actual_use`` is the pool this organization draws from, the same figure for every
-        organization in it; what this one uses on its own is ``own_use``. ``daily_upload`` is what has
-        been uploaded today and its limit, and it belongs to the CLIENT: every organization of the
-        client shares it and shows the same figure.
+        organization in it; what this one uses on its own is ``own_use``. ``children_asigned`` is what the
+        organizations below it already have as a plan of their own, so its own plan cannot be less.
+        ``daily_upload`` is what has been uploaded today and its limit, and it belongs to the CLIENT:
+        every organization of the client shares it and shows the same figure.
         """
         organizacion = await self.get(id_organization, get_use=True, timeout=timeout)
         uso: OrganizationUse = {}
@@ -156,6 +158,8 @@ class AsyncOrganizationsResource(AsyncResource):
             uso["actual_asigned"] = organizacion["actual_asigned"]
         if "own_use" in organizacion:
             uso["own_use"] = organizacion["own_use"]
+        if "children_asigned" in organizacion:
+            uso["children_asigned"] = organizacion["children_asigned"]
         if "daily_upload" in organizacion:
             uso["daily_upload"] = organizacion["daily_upload"]
         return uso
