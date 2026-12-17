@@ -6,6 +6,23 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-17
+
+When a paid plan ends the client moves to the free plan, and moving to a lower plan waits for the
+renewal. The types now carry what that leaves behind.
+
+### Added
+
+- `paused` on `Account`: the account does not fit in the client's current plan. It stays connected
+  and keeps its history, but it does not publish (`718`), is not measured and receives no comments
+  or messages. It is not an `error_code`, so reconnecting does not help; moving to a plan with room
+  brings it back.
+- Four fields on the client's `actual_plan`: `cancel_at` (the subscription is cancelled and ends that
+  day), `scheduled_change` (the plan it moves to at the next renewal, with its date and price),
+  `downgraded_at` and `accounts_choice_pending` (there are more accounts than slots and nobody has
+  chosen yet which ones stay active). All four are optional and only read: the plan is changed in
+  the PlanVortex dashboard.
+
 ## [0.28.0] - 2026-12-17
 
 No plan limits how much space files take up any more, so the storage limit leaves the types.

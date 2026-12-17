@@ -2964,6 +2964,10 @@ class Account(TypedDict):
     """
     `0` is a healthy account. Anything else is a PlanVortex error code explaining why the connection stopped working; the account keeps its data but cannot be used until it is reconnected.
     """
+    paused: NotRequired[bool]
+    """
+    The account does not fit in the client's current plan: a paid plan ended, or a smaller one started, with more accounts connected than it allows. A paused account stays connected and keeps its history and its token, but it does not publish (error `718`), is not measured, receives no comments or messages and does not take a slot. Which accounts stay active is chosen once in the PlanVortex dashboard, and moving to a plan with room brings them back without connecting them again. It is not an `error_code`: nothing is broken, so reconnecting does not help.
+    """
     image: NotRequired[str]
     """
     Avatar URL as the network publishes it. Empty string when there is none.
@@ -3333,6 +3337,31 @@ class ClientsOrganizationUpdate(TypedDict):
     """
 
 
+class ScheduledChange(TypedDict):
+    """
+    A plan change that starts at the next renewal: a lower plan, fewer resources on a custom plan, or yearly to monthly billing. Until `date` the client keeps the plan it has. Absent when nothing is scheduled. Moving up is charged at once and never shows here.
+    """
+
+    plan_identifier: Literal["free", "basic", "pro", "custom"]
+    """
+    The plan the client moves to.
+    """
+    custom_plan: NotRequired[PlanData]
+    """
+    The resources of the custom plan it moves to. Absent on `basic` and `pro`, whose numbers are fixed.
+    """
+    billing_interval: Literal["month", "year"]
+    date: str
+    """
+    When the change starts: the renewal date.
+    """
+    price: NotRequired[float]
+    """
+    What the new plan will cost each billing period, before tax, in `currency`. Absent when it could not be read from the payment provider.
+    """
+    currency: Literal["eur", "usd"]
+
+
 class ClientsPlan(TypedDict):
     """
     The client's SUBSCRIPTION, which is not the same thing as the resources it grants: the numbers live in `plan_data`.
@@ -3376,6 +3405,22 @@ class ClientsPlan(TypedDict):
     The currency the plan is charged in: euros in the European Economic Area, dollars everywhere else. It is fixed when the subscription starts and cannot change while it lives, so a different currency means cancelling and subscribing again. Clients from before dollar pricing existed read `eur`. It means nothing on `free`.
     """
     stripe_customer_id: NotRequired[str]
+    cancel_at: NotRequired[str]
+    """
+    The subscription has been cancelled and ends on this date: there are no more charges, and from then on the client is on the `free` plan. Absent while the plan renews, and gone again if the cancellation is withdrawn before that date.
+    """
+    scheduled_change: NotRequired[ScheduledChange]
+    """
+    A plan change that starts at the next renewal: a lower plan, fewer resources on a custom plan, or yearly to monthly billing. Until `date` the client keeps the plan it has. Absent when nothing is scheduled. Moving up is charged at once and never shows here.
+    """
+    downgraded_at: NotRequired[str]
+    """
+    When the client last moved to a plan with fewer slots than the accounts it had connected, which left some of them `paused`. Cleared once it moves up again and no account is paused.
+    """
+    accounts_choice_pending: NotRequired[bool]
+    """
+    There are more accounts than slots and nobody has chosen yet which ones stay active. Until then the most used ones stay active and the rest are `paused`. The choice is made once, in the PlanVortex dashboard.
+    """
 
 
 class CommentsAiPlanWebhookChange(TypedDict):

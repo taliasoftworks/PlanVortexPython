@@ -13528,6 +13528,10 @@
             "type": "integer",
             "description": "`0` is a healthy account. Anything else is a PlanVortex error code explaining why the connection stopped working; the account keeps its data but cannot be used until it is reconnected."
           },
+          "paused": {
+            "type": "boolean",
+            "description": "The account does not fit in the client's current plan: a paid plan ended, or a smaller one started, with more accounts connected than it allows. A paused account stays connected and keeps its history and its token, but it does not publish (error `718`), is not measured, receives no comments or messages and does not take a slot. Which accounts stay active is chosen once in the PlanVortex dashboard, and moving to a plan with room brings them back without connecting them again. It is not an `error_code`: nothing is broken, so reconnecting does not help."
+          },
           "image": {
             "type": "string",
             "description": "Avatar URL as the network publishes it. Empty string when there is none."
@@ -15739,6 +15743,73 @@
           },
           "stripe_customer_id": {
             "type": "string"
+          },
+          "cancel_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The subscription has been cancelled and ends on this date: there are no more charges, and from then on the client is on the `free` plan. Absent while the plan renews, and gone again if the cancellation is withdrawn before that date."
+          },
+          "scheduled_change": {
+            "type": "object",
+            "description": "A plan change that starts at the next renewal: a lower plan, fewer resources on a custom plan, or yearly to monthly billing. Until `date` the client keeps the plan it has. Absent when nothing is scheduled. Moving up is charged at once and never shows here.",
+            "required": [
+              "plan_identifier",
+              "billing_interval",
+              "date",
+              "currency"
+            ],
+            "properties": {
+              "plan_identifier": {
+                "type": "string",
+                "enum": [
+                  "free",
+                  "basic",
+                  "pro",
+                  "custom"
+                ],
+                "description": "The plan the client moves to."
+              },
+              "custom_plan": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PlanData"
+                  }
+                ],
+                "description": "The resources of the custom plan it moves to. Absent on `basic` and `pro`, whose numbers are fixed."
+              },
+              "billing_interval": {
+                "type": "string",
+                "enum": [
+                  "month",
+                  "year"
+                ]
+              },
+              "date": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the change starts: the renewal date."
+              },
+              "price": {
+                "type": "number",
+                "description": "What the new plan will cost each billing period, before tax, in `currency`. Absent when it could not be read from the payment provider."
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "eur",
+                  "usd"
+                ]
+              }
+            }
+          },
+          "downgraded_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the client last moved to a plan with fewer slots than the accounts it had connected, which left some of them `paused`. Cleared once it moves up again and no account is paused."
+          },
+          "accounts_choice_pending": {
+            "type": "boolean",
+            "description": "There are more accounts than slots and nobody has chosen yet which ones stay active. Until then the most used ones stay active and the rest are `paused`. The choice is made once, in the PlanVortex dashboard."
           }
         }
       },
