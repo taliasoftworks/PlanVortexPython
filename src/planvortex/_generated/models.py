@@ -596,7 +596,7 @@ class AiPlansAiPlanSourceInput(TypedDict):
     """
     products: NotRequired[list[str]]
     """
-    `from_catalog`. Ids of the chosen products, **in the order they should tell the week**. Up to 12 — a unit here is not an id already in the database: it is a live read plus a real download inside this request, with the user waiting. Repeated ids are deduplicated. They are ALL checked against the catalogue before a single picture is downloaded (2112 naming the missing one, or the one that is out of stock), and each picture is copied into an upload of the organization: a catalogue's picture URL expires or changes, and a plan published weeks later would carry a broken file. Those uploads count against the storage quota.
+    `from_catalog`. Ids of the chosen products, **in the order they should tell the week**. Up to 12 — a unit here is not an id already in the database: it is a live read plus a real download inside this request, with the user waiting. Repeated ids are deduplicated. They are ALL checked against the catalogue before a single picture is downloaded (2112 naming the missing one, or the one that is out of stock), and each picture is copied into an upload of the organization: a catalogue's picture URL expires or changes, and a plan published weeks later would carry a broken file. The copies stay in the organization's library like any other file.
     """
     event_name: NotRequired[str]
     """
@@ -1348,7 +1348,7 @@ class Error1(TypedDict):
     """
     Error payload returned by every failing request.
 
-    **Classify by `code`, never by the HTTP status.** Every domain error travels with HTTP 400 — an expired token, a disconnected account, an exhausted plan quota and a text that is too long are all 400. Only error 520 (permissions) answers 401, and an unexpected failure answers 500.
+    **Classify by `code`, never by the HTTP status.** Almost every domain error travels with HTTP 400: a disconnected account, a feature the plan does not include and a text that is too long are all 400. Three codes answer 401 (`501` invalid token, `522` expired token, `520` missing permission), the rate and volume limits answer 429 (`545`, `557`, `815`, `926`, `978`, `979`, `991`), with a `Retry-After` header when the wait is known, and an unexpected failure answers 500.
 
     The catalogue grows with the product, so treat an unknown `code` as a generic failure instead of rejecting it.
     """
@@ -2183,7 +2183,7 @@ class PublicationPending(TypedDict):
 
     The publication stays in state `publishing`, and the background job asks Instagram again about once a minute until it goes out (`sended`) or fails (`withErrors`). It gives up 10 minutes after the media was sent to Instagram, and then the publication ends in `withErrors` with code 999. The object disappears as soon as the publication is resolved.
 
-    **Wait for it. Do not retry it and do not create it again**: it has not failed, and a second publication would put the same video out twice. There is no webhook for the outcome: read the publication again after `next_check`. While this object is present the publication **cannot be updated** (error 921), for the same reason.
+    **Wait for it. Do not retry it and do not create it again**: it has not failed, and a second publication would put the same video out twice. Your app's webhook receives `publication_published` or `publication_failed` when it is resolved; without a webhook, read the publication again after `next_check`. While this object is present the publication **cannot be updated** (error 921), for the same reason.
     """
 
     next_check: NotRequired[str]
@@ -4101,7 +4101,7 @@ class Publication(TypedDict):
     """
     Why the publication failed, one entry per problem. **It is an array**, and it is empty on a publication that has not failed.
 
-    For a scheduled X (Twitter) publication that runs out of credits at publish time, `code` is 940 and `data` is `{ used, limit }`; the publication stays in state `withErrors`. No webhook announces it: read the publication to find out.
+    For a scheduled X (Twitter) publication that runs out of credits at publish time, `code` is 940 and `data` is `{ used, limit }`; the publication stays in state `withErrors`. Your app's webhook receives `publication_failed` when that happens.
 
     On Instagram, two codes tell you whether a retry makes sense. **998**: Meta rejected the media while processing it (a codec, a duration, a URL it could not download). `data` carries `container_id`, `status_code` and, when Meta gives one, its reason in `status`. Retrying the same file fails the same way: change it first. **999**: Meta had not finished processing the media 10 minutes after it was sent. `data` carries `container_ids` and `minutes`. The file is not the problem, and a retry usually works.
 

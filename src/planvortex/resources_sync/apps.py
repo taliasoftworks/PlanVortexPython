@@ -45,7 +45,8 @@ class AppsResource(Resource):
         return aplicacion
 
     def create(self, id_client: str, body: ClientAppInput, *, timeout: float | None = None) -> ClientApp:
-        """Create the client's app. **Needs a user token** (512) and there can only be one (536).
+        """Create an app of the client. **Needs a user token** (512), a verified email (546) and room
+        in the plan (1308).
 
         ``keycloak_client_idenfifier`` — with the typo, which is the field's name — is the
         ``client_id`` you later ask for a token with, and it has to be unique across all of PlanVortex

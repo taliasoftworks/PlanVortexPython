@@ -6,6 +6,16 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-21
+
+### Changed
+
+- The links to the API documentation point to its new address, <https://planvortex.com/en/docs>: guides, one page per
+  endpoint and one per network, each with samples for this library. The old links redirect there.
+- The comments on the types follow the current API reference. `apps` gives the number of apps each plan includes
+  (1 on free, 2 on Basic, 5 on Pro and 10 on Custom) and errors 1308 and 546, and the ones about errors say which
+  codes answer 401 and 429. No type and no method changes.
+
 ## [0.29.0] - 2026-12-17
 
 When a paid plan ends the client moves to the free plan, and moving to a lower plan waits for the

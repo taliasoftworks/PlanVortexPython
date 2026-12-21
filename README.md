@@ -22,8 +22,8 @@ pip install planvortex
   is for.
 - Python 3.10 and newer.
 
-**Reference:** <https://taliasoftworks.github.io/PlanVortexPython/> · **Guides:**
-[planvortex.com/en/developers](https://planvortex.com/en/developers)
+**Reference:** <https://taliasoftworks.github.io/PlanVortexPython/> · **Guides and every endpoint of
+the API:** [planvortex.com/en/docs](https://planvortex.com/en/docs)
 
 ## Authentication
 
@@ -474,7 +474,7 @@ Longer write-ups on planvortex.com:
 ## Links
 
 - [Reference](https://taliasoftworks.github.io/PlanVortexPython/)
-- [API documentation](https://planvortex.com/documentation)
+- [API documentation](https://planvortex.com/en/docs)
 - [Developers](https://planvortex.com/en/developers)
 - [Node client](https://github.com/taliasoftworks/PlanVortexNode)
 - [Contributing](https://github.com/taliasoftworks/PlanVortexPython/blob/main/CONTRIBUTING.md) · [Security](https://github.com/taliasoftworks/PlanVortexPython/blob/main/SECURITY.md) · [Changelog](https://github.com/taliasoftworks/PlanVortexPython/blob/main/CHANGELOG.md)

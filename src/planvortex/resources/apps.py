@@ -6,10 +6,9 @@ THIS RESOURCE IS ODD AND IT IS WORTH KNOWING WHY BEFORE USING IT:
   is, with the client ``PlanVortex(client_id=..., client_secret=...)`` gives you — listing, creating,
   deleting and reading the secret all answer error 512. The only things an app can do in this section
   are READ and UPDATE its own record. It is here for whoever builds their own panel.
-- **A client can only have ONE app.** Creating the second answers error 536.
-- **It needs the CUSTOM plan** (error 542). Not "a paid plan": pro is paid and does not create apps.
-  Apps are what that plan adds, and with no app there is no ``client_id`` to ask for a token with, so
-  this is the error whoever tries to integrate without it runs into.
+- **How many apps fit depends on the plan**: 1 on free, 2 on Basic, 5 on Pro and 10 on Custom.
+  Creating one more answers error 1308. Creating one also needs a verified email on the account
+  (error 546).
 - **The secret is not in the record.** It lives in Keycloak and is asked for separately.
 - **Updating REPLACES**: the five fields are written with whatever the body carries, so leaving out
   ``webhook_url`` turns the webhook off (§ :meth:`AsyncAppsResource.update`).
@@ -62,7 +61,8 @@ class AsyncAppsResource(AsyncResource):
     async def create(
         self, id_client: str, body: ClientAppInput, *, timeout: float | None = None
     ) -> ClientApp:
-        """Create the client's app. **Needs a user token** (512) and there can only be one (536).
+        """Create an app of the client. **Needs a user token** (512), a verified email (546) and room
+        in the plan (1308).
 
         ``keycloak_client_idenfifier`` — with the typo, which is the field's name — is the
         ``client_id`` you later ask for a token with, and it has to be unique across all of PlanVortex

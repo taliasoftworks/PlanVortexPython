@@ -179,8 +179,8 @@ class CommentChange(AccountWebhookChangeBase):
 
 
 class IntegrationErrorChange(TypedDict):
-    """An integration stopped working: a revoked Drive token, a feed that no longer answers, an
-    exhausted publication quota.
+    """An RSS feed is no longer read: it does not answer, it has no accounts left to publish to, or
+    the plan has no room for more publications.
 
     **It carries no ``id_account`` and no ``social_network``**, and that is why it is a type of its
     own: an integration hangs off the organization, not off any account.
@@ -190,7 +190,7 @@ class IntegrationErrorChange(TypedDict):
     id_integration: str
     id_organization: str
     provider: str
-    """``google_drive`` or ``rss`` today. **This list grows**: treat it as an open enumeration."""
+    """``rss`` today. **This list can grow**: treat it as an open enumeration."""
     error_code: int
     """The PlanVortex code saying what went wrong. Integration codes live in the 2200-2299 range."""
     test: NotRequired[bool]

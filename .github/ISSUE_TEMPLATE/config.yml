@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: PlanVortex API documentation
-    url: https://planvortex.com/documentation
-    about: The endpoints, their payloads and their error codes.
+    url: https://planvortex.com/en/docs
+    about: The guides, every endpoint with its payloads, and the error codes.
   - name: PlanVortex support
     url: https://planvortex.com/contact
     about: Questions about your account, your plan, or an endpoint's behaviour.
