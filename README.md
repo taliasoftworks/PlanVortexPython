@@ -218,6 +218,11 @@ enabled = pv.accounts.confirm_connect_session(org_id, session["_id"], chosen_ids
 
 ## Comments and messages
 
+Both work on every plan. On the free one X stays out and replies have a monthly limit, comments and
+messages together: `replies` in `pv.organizations.use(org_id)` says how many are left, and past it a
+reply raises error 515 with `used`, `limit` and `resets_at` in `data`. A message there can only answer
+someone who wrote to that account first, and templates need a paid plan.
+
 ```python
 # The comments inbox comes out of PlanVortex's database: free, fast, and a photograph of the last
 # time the network was read. The thread asks the network right then, and on X that costs credits.

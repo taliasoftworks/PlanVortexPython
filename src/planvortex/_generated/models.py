@@ -659,7 +659,7 @@ class AppsClientApp(TypedDict):
 
     **The body is an array of changes, not a single object**, and it carries two signature headers computed with this app's secret over the **raw** body: `x-hub-signature` (`sha1=<hex>`) and `x-hub-signature-256` (`sha256=<hex>`). Verify against the bytes you received — parsing the JSON and re-serialising it changes them and the signature will not match.
 
-    The events delivered today are `new_account`, `change_state_account`, `publication_published`, `publication_failed`, `messages`, `messaging_postbacks`, `messaging_seen`, `messaging_error`, `message_echoes`, `comments`, `integration_error`, `ai_plan_generated` and `ai_plan_failed`. Messages and comments are only sent on an active paid plan. The payload is documented in the `comments` specification.
+    The events delivered today are `new_account`, `change_state_account`, `publication_published`, `publication_failed`, `messages`, `messaging_postbacks`, `messaging_seen`, `messaging_error`, `message_echoes`, `comments`, `integration_error`, `ai_plan_generated` and `ai_plan_failed`. Messages and comments are sent on every plan while the client is active. The payload is documented in the `comments` specification.
 
     Your endpoint has to answer a 2xx within 10 seconds, and redirects are not followed. The dashboard can send a signed test of any event to this URL («Test webhook», with `test: true` in the change) and lists the app's recent deliveries. **Every** app of the client that has a `webhook_url` receives every event, not only the app whose call caused it: with two apps, each event arrives twice. Delivery is best effort: PlanVortex does not retry a webhook that fails.
     """
@@ -1661,6 +1661,26 @@ MessagesConversationTotals: TypeAlias = MessagesConversationTotals1 | MessagesCo
 """
 Two different answers, not one with optional fields: **without** `group_by` you get `{total}`, **with** it you get `{stats, group}`. Never both.
 """
+
+
+class MonthlyReplies(TypedDict):
+    """
+    How many replies the client has sent from the inbox this calendar month, and how many its plan allows. A reply is an answer to a comment or a review, or a private message. Reading, hiding, deleting and marking as read do not count.
+
+    On the free plan the limit is 30 a month, comments and private messages together, and past it replying is error `515` until `resets_at`. On the paid plans `limit` is `null` because there is no cap, and `used` still counts.
+
+    It belongs to the client: all its organizations share it.
+    """
+
+    used: int
+    limit: int | None
+    """
+    `null` on the paid plans, which have no cap.
+    """
+    resets_at: str
+    """
+    The first moment of next month in the server's time zone (Europe/Madrid), when `used` goes back to `0`.
+    """
 
 
 class NormalizedMetrics(TypedDict):
@@ -3672,6 +3692,10 @@ class DashboardPlanUse(TypedDict):
     """
     What the **client** has uploaded today and how much it can upload. It is not split between organizations, so all of them show the same figures.
     """
+    replies: MonthlyReplies
+    """
+    The replies the **client** has sent from the inbox this month (comments and private messages together) and its monthly limit. Like `daily_upload` it is not split between organizations. On the free plan this is what tells you how many replies are left.
+    """
 
 
 class ByNetworkItem1(TypedDict):
@@ -3951,6 +3975,10 @@ class Organization(TypedDict):
     daily_upload: NotRequired[DailyUpload]
     """
     What the **client** has uploaded today and how much it can upload. Every organization of the client shows the same figures. **Only present with `getUse=true`.**
+    """
+    replies: NotRequired[MonthlyReplies]
+    """
+    The replies the **client** has sent from the inbox this month, and its monthly limit. Every organization of the client shows the same figures. **Only present with `getUse=true`.**
     """
     ai_context: NotRequired[AiContext]
     stats_settings: NotRequired[StatsSettings]
@@ -4495,6 +4523,10 @@ class ClientsClient(TypedDict):
     daily_upload: NotRequired[DailyUpload]
     """
     What the client has uploaded today, all its organizations together, and how much it can upload. **Only present with `getUse=true`.**
+    """
+    replies: NotRequired[MonthlyReplies]
+    """
+    The replies the client has sent from the inbox this month, all its organizations together, and its monthly limit. **Only present with `getUse=true`.**
     """
 
 

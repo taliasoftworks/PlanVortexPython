@@ -195,7 +195,7 @@ class PlanLimitError(PlanVortexError):
 
 
 class MessagingError(PlanVortexError):
-    """1500-1517 — conversations, messages, templates and their files. Requires a paid plan."""
+    """1500-1517 — conversations, messages, templates and their files."""
 
 
 class ContactError(PlanVortexError):

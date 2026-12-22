@@ -132,6 +132,19 @@ def test_use_trae_lo_subido_hoy(cliente: ClienteDePrueba, httpx_mock: HTTPXMock)
     assert cliente.esperar(cliente.pv.organizations.use("org1")) == {"daily_upload": subido}
 
 
+def test_use_trae_las_respuestas_del_mes(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    """El cupo de respuestas del gratuito es del cliente; en los de pago `limit` llega a None."""
+    gratuito = {"used": 12, "limit": 30, "resets_at": "2026-12-31T23:00:00.000Z"}
+    de_pago = {"used": 340, "limit": None, "resets_at": "2026-12-31T23:00:00.000Z"}
+    for respuestas in (gratuito, de_pago):
+        httpx_mock.add_response(
+            url=f"{ORG}?getUse=true", json={"organization": {**ORGANIZACION, "replies": respuestas}}
+        )
+
+    assert cliente.esperar(cliente.pv.organizations.use("org1")) == {"replies": gratuito}
+    assert cliente.esperar(cliente.pv.organizations.use("org1"))["replies"]["limit"] is None
+
+
 def test_use_no_inventa_las_dos_cifras_cuando_no_vienen(
     cliente: ClienteDePrueba, httpx_mock: HTTPXMock
 ) -> None:

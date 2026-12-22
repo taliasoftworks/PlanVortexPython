@@ -30,6 +30,7 @@ from planvortex._generated.models import (
     ClientsClient,
     DailyUpload,
     DashboardPublicationsSummary,
+    MonthlyReplies,
     Organization,
     PlanData,
     PlanUseData,
@@ -132,7 +133,9 @@ class OrganizationUse(TypedDict):
     ``own_use`` is this organization on its own; a server older than November 2026 does not send it.
     ``children_asigned`` is what the organizations below already have as a plan of their own, and so the
     least this one's own plan can be: less answers ``1400``, ``1404``, ``1407`` or ``1408``.
-    ``daily_upload`` belongs to the client: all its organizations share it.
+    ``daily_upload`` and ``replies`` (the inbox replies of the month and their limit, ``None`` on the
+    paid plans) belong to the client: all its organizations share them. A server older than
+    December 2026 does not send ``replies``.
     """
 
     actual_use: NotRequired[PlanUseData]
@@ -140,6 +143,7 @@ class OrganizationUse(TypedDict):
     own_use: NotRequired[PlanUseData]
     children_asigned: NotRequired[PlanData]
     daily_upload: NotRequired[DailyUpload]
+    replies: NotRequired[MonthlyReplies]
 
 
 # =================================================================================================

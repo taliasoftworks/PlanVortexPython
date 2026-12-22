@@ -17,7 +17,8 @@ WHAT TO KNOW BEFORE CALLING ANYTHING HERE:
 - **On WhatsApp a contact may have no phone number.** Someone who uses a username may never give
   you theirs: their ``external_identifier`` is then their BSUID (``ES.1349...``, the same value as
   ``user_id``), which must not be shown as a phone number. See ``SocialIdentifier``.
-- **It needs a paid plan** (error 516).
+- **Reading and deleting work on every plan; creating and updating need a paid one** (error 516 on
+  the free plan, where the contacts are the people who wrote to your accounts).
 
 THIS FILE IS THE SOURCE OF ``resources_sync/contacts.py``.
 """

@@ -29,7 +29,12 @@ WHAT TO KNOW BEFORE CALLING ANYTHING HERE:
   past: a bot only learns what happens while it is inside, so nothing written before the connection
   exists here and never will. Say so in your interface — an inbox that opens empty on a busy channel
   reads like a failure of yours.
-- **All of this needs a paid plan.** On the free one the API answers error 516.
+- **It works on every plan, the free one included**, with three differences on the free one: X is
+  left out (its comments are not in the lists, and an X account, comment or publication answers
+  error 516 with ``data.social_network``), every reply spends one of the month's replies, shared
+  with messages (past the limit, ``reply()`` answers 515 with ``used``, ``limit`` and ``resets_at``
+  in ``data``), and comments are collected from the publications of the last 7 days. What is left
+  of the allowance is ``replies`` in ``pv.organizations.use()``.
 - **Deleting deletes ON THE NETWORK**, not just from the inbox. The row is kept, marked, so that the
   next read does not bring it back to life.
 

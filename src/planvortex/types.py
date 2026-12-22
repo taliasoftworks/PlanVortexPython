@@ -631,6 +631,14 @@ together, and deleting files does not give it back. Past it, uploading is an ``8
 ``resets_at``.
 """
 
+MonthlyReplies: TypeAlias = _models.MonthlyReplies
+"""The replies a client has sent from the inbox this month (to comments, reviews and private
+messages, all together) and its limit. On the free plan ``limit`` is the month's allowance and past
+it replying is a ``515`` until ``resets_at``; on the paid plans ``limit`` is ``None``, with no cap, and
+``used`` still counts. Reading, hiding, deleting and marking as read spend nothing. It belongs to
+the CLIENT: all its organizations share it. Missing with a server older than December 2026.
+"""
+
 BulkDeleteInput: TypeAlias = _shapes.BulkDeleteInput
 """What ``uploads.bulk_delete`` deletes: ``ids`` or ``filter``, never both."""
 
@@ -1490,6 +1498,7 @@ __all__ = [
     "MetricName",
     "MetricRow",
     "MetricsResult",
+    "MonthlyReplies",
     "Organization",
     "OrganizationCreate",
     "OrganizationUpdate",

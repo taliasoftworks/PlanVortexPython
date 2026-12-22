@@ -5,7 +5,11 @@ WHAT TO KNOW BEFORE CALLING ANYTHING HERE:
 - **Not every network has a chat.** LinkedIn, X, TikTok, Bluesky, Discord and Telegram do not, and
   neither does Google Business: on those the API answers error 1502. What decides is ``messages`` in
   ``pv.catalog.social_capabilities()``.
-- **It needs a paid plan** (error 516), and the chat also needs the plan to include it (515).
+- **It works on every plan, the free one included.** There, ``send()`` can only answer someone who
+  already wrote to that account (starting a conversation or sending a template answers error 516
+  with ``data.reason``: ``start_conversation`` or ``template``) and spends one of the month's
+  replies, shared with comments (past the limit, 515 with ``used``, ``limit`` and ``resets_at`` in
+  ``data``). Managing templates needs a paid plan.
 - **The first read of an account is slow.** With nothing in the database, the server pulls the
   conversations from the network before answering. The second one comes out of Mongo.
 - **Reading a thread marks it as read IN PLANVORTEX**, and only on the first page (``offset: 0``).
