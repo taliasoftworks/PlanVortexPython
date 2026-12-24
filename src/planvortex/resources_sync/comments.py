@@ -9,7 +9,9 @@ la CI regenera y falla si hay diferencias.
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
+from typing import Any
 
+from planvortex._core.files import FileSource, require_one_attachment, upload_part
 from planvortex._core.pagination import Page, PageParams
 from planvortex._core.transport import DownloadedFile
 from planvortex._shapes import CommentReplyResult, CommentUpdate
@@ -205,7 +207,8 @@ class CommentsResource(Resource):
         It is not a private message: to write to the commenter through the chat there is
         ``pv.messages.send()``, and not every network allows it. The text cannot be empty and has its
         own limit, ``comment_characters``, which **is not a publication's** (Facebook takes 60.000 in
-        a post and 8.000 in a comment); going over answers error 948.
+        a post and 8.000 in a comment); going over answers error 948. To reply with an image or a
+        video, :meth:`reply_with_file`.
 
         **On Google Business this is an upsert**: a review has at most one reply, so replying again
         replaces the text of the one that is there. Label the button accordingly.
@@ -216,6 +219,66 @@ class CommentsResource(Resource):
             f"{self._path(id_organization, id_comment)}/reply", {"text": text}, timeout=timeout
         )
         return respuesta
+
+    def reply_with_file(
+        self,
+        id_organization: str,
+        id_comment: str,
+        file: FileSource | None = None,
+        *,
+        id_upload: str | None = None,
+        text: str | None = None,
+        filename: str | None = None,
+        content_type: str | None = None,
+        timeout: float | None = None,
+    ) -> CommentReplyResult:
+        """Reply IN PUBLIC with an image or a video, and a text if you like.
+
+        The file comes from the library (``id_upload``) or is uploaded in the same call (``file``),
+        and then **it is not stored**: it goes to the network and is gone, although it counts toward
+        the day's upload limit (815, given back if the file did not reach the network).
+
+        Today Facebook, Threads, LinkedIn, Bluesky, Discord, Telegram and X take a file. What each one
+        accepts, by type and weight, is under ``comments`` in ``pv.catalog.social_reply_attachments()``,
+        and the server checks it before anything is sent or any quota or credit is spent: what does not
+        fit is a 1518 with ``data["reason"]`` (``type``, ``size``, or ``files_not_supported`` on
+        Instagram, YouTube, TikTok and Google Business, which reply with text only). An ``id_upload``
+        from another organization is an 806.
+
+        **With a file the text is its caption**: it is counted against ``caption_characters`` (948
+        with ``data["field"] == "caption"`` past it) and can be left out wherever ``text_required`` is
+        ``False``, which is everywhere but LinkedIn. On X it costs the same as a text reply: X does not
+        bill the upload. What went out stays in the reply's ``files_urls`` and is downloaded with
+        :meth:`download_file`; on X the link arrives with the next read of the thread.
+
+        .. code-block:: python
+
+            pv.comments.reply_with_file(org_id, comment_id, "./blue.jpg", text="Here it is in blue")
+            pv.comments.reply_with_file(org_id, comment_id, id_upload=upload_id)
+        """
+        require_one_attachment(file, id_upload)
+        ruta = f"{self._path(id_organization, id_comment)}/reply"
+        respuesta: CommentReplyResult
+        if id_upload is not None:
+            cuerpo: dict[str, Any] = {}
+            if text is not None:
+                cuerpo["text"] = text
+            cuerpo["files"] = [require_id(id_upload, "id_upload")]
+            respuesta = self._post(ruta, cuerpo, timeout=timeout)
+            return respuesta
+
+        assert file is not None  # lo garantiza require_one_attachment
+        campos = {"text": text} if text is not None else None
+        with upload_part(file, filename=filename, content_type=content_type) as parte:
+            respuesta = self._post(
+                ruta,
+                files=parte.files,
+                data=campos,
+                rewind=parte.rewind,
+                repeatable=parte.repeatable,
+                timeout=timeout,
+            )
+            return respuesta
 
     def update(
         self, id_organization: str, id_comment: str, body: CommentUpdate, *, timeout: float | None = None

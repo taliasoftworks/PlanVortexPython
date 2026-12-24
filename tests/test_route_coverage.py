@@ -45,7 +45,7 @@ RECURSOS = (
 
 
 def test_no_queda_ninguna_ruta_del_alcance_sin_metodo() -> None:
-    """126 de 126. Si esto falla, el mensaje dice exactamente cual falta.
+    """129 de 129. Si esto falla, el mensaje dice exactamente cual falta.
 
     La 114 y la 115 son `archive` y `unarchive` de un plan de IA: son DOS rutas y no un cuerpo con
     un booleano, asi que el alcance crece de dos en dos cuando aparece una pareja de estas. La 116 es
@@ -59,11 +59,12 @@ def test_no_queda_ninguna_ruta_del_alcance_sin_metodo() -> None:
     no guarda y pide a la red al abrirlos (`messages.download_file` y `comments.download_file`). La
     126, marcar una conversacion leida EN LA RED (`messages.mark_conversation_read`): leer con `list`
     ya no se lo dice al contacto. La 127 y la 128, el resumen de espacio de la biblioteca y el
-    borrado en lote (`uploads.summary` y `uploads.bulk_delete`).
+    borrado en lote (`uploads.summary` y `uploads.bulk_delete`). La 129, que archivos admite cada red
+    al contestar (`catalog.social_reply_attachments`).
     """
     sin_cubrir, _, total = route_coverage.informe()
 
-    assert total == 128, "el alcance ha cambiado de tamano: mira si el spec ha crecido"
+    assert total == 129, "el alcance ha cambiado de tamano: mira si el spec ha crecido"
     assert not sin_cubrir, "rutas del spec que ningun recurso construye:\n" + "\n".join(
         str(operacion) for operacion in sin_cubrir
     )

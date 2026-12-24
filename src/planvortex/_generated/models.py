@@ -757,6 +757,49 @@ class CatalogAspectRatios(TypedDict):
     """
 
 
+class CatalogAttachmentType(TypedDict):
+    """
+    One kind of file a network accepts, with its formats and its weight limit.
+    """
+
+    kind: Literal["image", "video", "document"]
+    """
+    How the file travels on the network. `document` is a PDF.
+    """
+    mime_types: list[str]
+    """
+    The MIME types it accepts, ready for an `<input accept>`.
+    """
+    max_size_mb: float
+    """
+    The heaviest file of this kind the network takes, in MB (1 MB = 1,048,576 bytes).
+    """
+
+
+class CatalogAttachments(TypedDict):
+    """
+    The files a network accepts in one place. An empty `types` means no files there.
+    """
+
+    types: list[CatalogAttachmentType]
+    max_files: int
+    """
+    How many files one send takes: 1 today, 0 where there are no files.
+    """
+    text_with_file: bool
+    """
+    `true`: the text travels with the file, as its caption. `false`: the network does not join them, and the text goes first as a message of its own, with the usual text limit (`characters` in `GET /social_limits`).
+    """
+    caption_characters: int
+    """
+    The caption limit when `text_with_file` is `true`, in the units of `character_units` in `GET /social_limits`. 0 otherwise.
+    """
+    text_required: bool
+    """
+    Whether a send WITH a file still needs text. `false`: the file can go on its own. `true` on LinkedIn, which takes no comment without text, and wherever there are no files.
+    """
+
+
 CatalogCharacterUnit: TypeAlias = Literal["utf16", "graphemes", "x_weighted"]
 """
 How a network counts the length of a text. See `character_units` in `SocialLimits`.
@@ -801,6 +844,15 @@ class CatalogPlannerTemplateField(TypedDict):
     """
     Floor in the field's own units. Today only `from_text`: under 200 characters it is not an article, it is the theme, which is `prompt` and another field. Published for the same reason as `max` — without it your UI hardcodes the 200 and the user gets a 2116 AFTER pasting the text instead of while pasting it.
     """
+
+
+class CatalogReplyAttachments(TypedDict):
+    """
+    What a network accepts when you answer.
+    """
+
+    messages: CatalogAttachments
+    comments: CatalogAttachments
 
 
 CatalogSocialLimitsMap: TypeAlias = dict[str, int]
@@ -2485,7 +2537,7 @@ class PublicationsPublicationInput(TypedDict):
     """
     files: NotRequired[list[str]]
     """
-    Identifiers of uploads previously created through the uploads endpoints, attached to this publication. An identifier that does not exist any more leaves it in state `withErrors` with `publication_errors[].code = 2509`, unless it is a `draft`: files that go unused for a while are deleted (see `cleanup_date` in the file listing).
+    Identifiers of uploads previously created through the uploads endpoints, attached to this publication. They have to be uploads of this organization: one of another organization answers error `806`. An identifier that does not exist any more leaves it in state `withErrors` with `publication_errors[].code = 2509`, unless it is a `draft`: files that go unused for a while are deleted (see `cleanup_date` in the file listing).
 
     **On Slack the files travel inside the message**, not as publications of their own: up to 10 attachments counting images and videos together (`publication_errors[].code = 982` over it), each one under the `max_file_size_mb.slack` ceiling (code 983), and anything the upload itself refuses comes back as code 986.
 
@@ -3855,11 +3907,11 @@ class MessageOptions(TypedDict):
 
     files: list[str | Upload]
     """
-    The uploads attached to the message. **Populated** wherever the message itself is: the messages list and webhook deliveries carry whole uploads, everything else carries their identifiers. Handle both.
+    The uploads attached to the message. To send a `file_message` from the file library, one upload id of this organization (a file from the computer is sent as multipart and is not here). **Populated** wherever the message itself is: the messages list and webhook deliveries carry whole uploads, everything else carries their identifiers. Handle both. A file sent from the library is also in `files_urls`: show it from here while it exists, and from the network once it has expired or been deleted.
     """
     files_urls: list[SocialFileUrl]
     """
-    Files that arrived with the message from the network. PlanVortex does not store them: they live on the network (see `SocialFileUrl`). On WhatsApp every file is here, photos and videos included, and none has a `url`.
+    The files that live on the network (see `SocialFileUrl`): those that arrived with the message and, for a message you sent, the one that went out, so it can be downloaded from the network like any other. PlanVortex does not store them. On WhatsApp every file is here, photos and videos included, and none has a `url`. Only the network writes this list: what a request sends here is ignored.
     """
     template_name: NotRequired[str]
     """
@@ -3918,6 +3970,8 @@ class MessagesMessageInput(TypedDict):
     text: NotRequired[str]
     """
     Required for the text-based types. Validated against `characters` in `GET /social_limits`.
+
+    Optional in a `file_message`: on WhatsApp it is the file's caption (`caption_characters` in `GET /social_reply_attachments`), and on Messenger and Instagram it goes first as a message of its own.
     """
     message_options: NotRequired[MessageOptions]
     in_response_external_id: NotRequired[str]

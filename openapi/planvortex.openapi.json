@@ -3002,6 +3002,137 @@
         ]
       }
     },
+    "/social_reply_attachments": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Get the files each network accepts in a reply",
+        "description": "What each network accepts when you answer: in a private message (`messages`) and in a reply to a comment (`comments`). PlanVortex checks a `file_message`, and a reply to a comment with a file, against this same object before it calls the network, so read it here rather than keeping your own copy.\n\n• `types` lists each kind of file (`image`, `video`, `document`), its MIME types and its weight limit in MB. An empty list means no files there.\n• `max_files` is how many files one send takes: 1 today.\n• `text_with_file` says whether the text goes with the file as its caption, limited by `caption_characters`. When it is `false`, the text goes first as a message of its own.\n• `text_required` says whether a send with a file still needs text. When it is `false`, the file can go on its own.\n\n| Network | Private message | Text |\n| --- | --- | --- |\n| `facebook` (Messenger) | JPEG, PNG or GIF image, MP4 video, PDF, up to 25 MB | first, as its own message |\n| `instagram` | JPEG or PNG image up to 8 MB, video up to 25 MB, PDF up to 25 MB | first, as its own message |\n| `whatsapp` | JPEG or PNG image up to 5 MB, MP4 or 3GPP video up to 16 MB, PDF up to 100 MB | caption, up to 1,024 characters |\n| `bluesky` | no files: Bluesky private messages are text only | |\n\nA PDF can only be sent from the computer (multipart): the file library does not take PDF.\n\n| Network | Reply to a comment | Text with a file |\n| --- | --- | --- |\n| `facebook` | JPEG or PNG image up to 4 MB | optional caption |\n| `threads` | JPEG or PNG image up to 20 MB, MP4 video up to 100 MB | optional caption |\n| `linkedin` | JPEG, PNG or GIF image up to 8 MB | **required** caption |\n| `bluesky` | JPEG or PNG image up to 20 MB, MP4 video up to 100 MB | optional caption |\n| `discord` | JPEG, PNG or GIF image or MP4 video, up to 8 MB | optional caption |\n| `telegram` | JPEG or PNG image up to 20 MB, MP4 video up to 50 MB | optional caption, up to 1,024 characters |\n| `twitter` (X) | JPEG or PNG image up to 5 MB, GIF up to 15 MB, MP4 video up to 100 MB | optional caption |\n\nAn image bigger than what Threads, Bluesky or Telegram take is recompressed by PlanVortex before it is sent, which is why their limit is higher than the network's own. Instagram, YouTube, TikTok and Google Business take text only in a reply: their `comments` entry is empty.\n\nOnly needs authentication.",
+        "operationId": "getSocialReplyAttachments",
+        "x-planvortex-identity": [
+          "current_user",
+          "current_app",
+          "temporal_token"
+        ],
+        "responses": {
+          "200": {
+            "description": "What each network accepts, by network",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/CatalogReplyAttachments"
+                  }
+                },
+                "example": {
+                  "whatsapp": {
+                    "messages": {
+                      "types": [
+                        {
+                          "kind": "image",
+                          "mime_types": [
+                            "image/jpeg",
+                            "image/png"
+                          ],
+                          "max_size_mb": 5
+                        },
+                        {
+                          "kind": "video",
+                          "mime_types": [
+                            "video/mp4",
+                            "video/3gpp"
+                          ],
+                          "max_size_mb": 16
+                        },
+                        {
+                          "kind": "document",
+                          "mime_types": [
+                            "application/pdf"
+                          ],
+                          "max_size_mb": 100
+                        }
+                      ],
+                      "max_files": 1,
+                      "text_with_file": true,
+                      "caption_characters": 1024,
+                      "text_required": false
+                    },
+                    "comments": {
+                      "types": [],
+                      "max_files": 0,
+                      "text_with_file": false,
+                      "caption_characters": 0,
+                      "text_required": true
+                    }
+                  },
+                  "bluesky": {
+                    "messages": {
+                      "types": [],
+                      "max_files": 0,
+                      "text_with_file": false,
+                      "caption_characters": 0,
+                      "text_required": true
+                    },
+                    "comments": {
+                      "types": [
+                        {
+                          "kind": "image",
+                          "mime_types": [
+                            "image/jpeg",
+                            "image/png"
+                          ],
+                          "max_size_mb": 20
+                        },
+                        {
+                          "kind": "video",
+                          "mime_types": [
+                            "video/mp4"
+                          ],
+                          "max_size_mb": 100
+                        }
+                      ],
+                      "max_files": 1,
+                      "text_with_file": true,
+                      "caption_characters": 300,
+                      "text_required": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "curl",
+            "label": "curl",
+            "source": "curl \"https://api.planvortex.com/v1.0.0/social_reply_attachments\" \\\n  -H \"Authorization: Bearer $PLANVORTEX_TOKEN\""
+          },
+          {
+            "lang": "JavaScript",
+            "label": "Node",
+            "source": "import { PlanVortex } from \"planvortex\";\n\nconst pv = new PlanVortex({\n    clientId: process.env.PLANVORTEX_CLIENT_ID,\n    clientSecret: process.env.PLANVORTEX_CLIENT_SECRET,\n});\n\nconst result = await pv.catalog.socialReplyAttachments();"
+          },
+          {
+            "lang": "Python",
+            "label": "Python",
+            "source": "from planvortex import PlanVortex\n\npv = PlanVortex()\n\nresult = pv.catalog.social_reply_attachments()"
+          }
+        ]
+      }
+    },
     "/publication_limits": {
       "get": {
         "tags": [
@@ -5453,7 +5584,7 @@
           "comments"
         ],
         "summary": "Reply to a comment",
-        "description": "Posts a **public** reply to a comment or a review on the social network it came from. Replying privately to whoever commented is a different thing: a Messenger feature that lives in the messaging endpoints.\n\nThe reply is stored immediately, with `author.is_own: true`, without waiting for the network to index it, and the comment it answers is left `replied: true` and `read: true` with `our_reply_external_id` pointing at it.\n\n**On Google Business this is an upsert.** A review has at most one reply, so replying again does not add a second one: it replaces the text of the one that is there, and the stored row is updated in place. Label your button accordingly — \"reply\" the first time, \"edit reply\" afterwards.\n\nThe text is validated against that network's limit before anything is sent (`comment_characters` in `GET /social_limits`); an empty or over-long text returns error `948` with the limit in `data.max`.\n\n**On X this costs credits**: 15, or 200 if the text contains a link, charged only on success.\n\n**On `discord` the reply goes where the comment is.** To a comment in a thread, inside the thread. To a comment from the channel, in the channel and mentioning its author, who is the only person notified.\n\n**On `telegram` the reply is signed by the PlanVortex bot**, not by the channel. It is written in the channel's linked discussion group, which is where Telegram keeps the comments on a channel post — and a channel with no discussion group has no comments at all, which is error 965. Publishing is not affected: a channel post is signed by the channel.\n\nRequires the `comments:create` permission (`client_organization_comments:create` for apps). It works on every plan. On the free plan X answers error `516`, and each reply spends one of the client's replies of the month (comments and private messages together): past the limit the answer is error `515`, with `used`, `limit` and `resets_at` in `data`. The paid plans have no limit.",
+        "description": "Posts a **public** reply to a comment or a review on the social network it came from. Replying privately to whoever commented is a different thing: a Messenger feature that lives in the messaging endpoints.\n\nThe reply is stored immediately, with `author.is_own: true`, without waiting for the network to index it, and the comment it answers is left `replied: true` and `read: true` with `our_reply_external_id` pointing at it.\n\n**On Google Business this is an upsert.** A review has at most one reply, so replying again does not add a second one: it replaces the text of the one that is there, and the stored row is updated in place. Label your button accordingly — \"reply\" the first time, \"edit reply\" afterwards.\n\nThe text is validated against that network's limit before anything is sent (`comment_characters` in `GET /social_limits`); an empty or over-long text returns error `948` with the limit in `data.max`. With a file, the text is the file's caption, limited by `caption_characters` in `GET /social_reply_attachments` (error `948` with `data.field: caption`), and it can be left empty wherever `text_required` is `false`: every network that takes files except LinkedIn.\n\n**A reply can carry one image or video** on `facebook`, `threads`, `linkedin`, `bluesky`, `discord`, `telegram` and `twitter` (X), the same two ways as a private message:\n\n• **from the file library**: one upload of this organization in `files` (JSON). An upload that does not exist or belongs to another organization answers `806`, with `data.id_upload`.\n• **from the computer**: the request is `multipart/form-data` with the file in the `file` field and `text` as another field. The file is not stored anywhere: it goes to the network and is gone. It counts toward the client's daily upload limit (error `815`, with `Retry-After`), which gives it back if the file did not reach the network.\n\nWhat each network takes, by type and weight, is in `GET /social_reply_attachments` under `comments`, and the file is checked against it before anything is sent or spent. A format or a weight the network does not take answers `1518` with `data.reason` (`type`, `size`, or `files_not_supported` on Instagram, YouTube, TikTok and Google Business, which take text only) and `data.id_upload` or, for a file from the computer, `data.name`. More than one file answers `1509` with `data.max_files`. What went out is noted in the reply's `files_urls`, and `GET .../comments/{id_comment}/files/{index}` downloads it from the network. On X the link arrives with the next read of the thread, because the upload does not return one.\n\n**On X this costs credits**: 15, or 200 if the text contains a link, charged only on success. A file does not change the price: X does not bill the upload.\n\n**On `discord` the reply goes where the comment is.** To a comment in a thread, inside the thread. To a comment from the channel, in the channel and mentioning its author, who is the only person notified.\n\n**On `telegram` the reply is signed by the PlanVortex bot**, not by the channel. It is written in the channel's linked discussion group, which is where Telegram keeps the comments on a channel post — and a channel with no discussion group has no comments at all, which is error 965. Publishing is not affected: a channel post is signed by the channel.\n\nRequires the `comments:create` permission (`client_organization_comments:create` for apps). It works on every plan. On the free plan X answers error `516`, and each reply spends one of the client's replies of the month (comments and private messages together): past the limit the answer is error `515`, with `used`, `limit` and `resets_at` in `data`. The paid plans have no limit.",
         "operationId": "replyComment",
         "x-planvortex-identity": [
           "current_user",
@@ -5473,13 +5604,19 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "text"
-                ],
+                "required": [],
                 "properties": {
                   "text": {
                     "type": "string",
-                    "description": "The public reply. Must not be empty and must fit the network's `comment_characters` limit."
+                    "description": "The public reply, within the network's `comment_characters`. Required, unless the reply carries a file and the network's `text_required` is `false`. With a file it is the caption, within `caption_characters` in `GET /social_reply_attachments`."
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 1,
+                    "description": "Optional. One upload of this organization, an image or a video. What each network takes is in `GET /social_reply_attachments`, under `comments`; anything else answers `1518`. An upload of another organization answers `806`."
                   }
                 }
               },
@@ -5488,6 +5625,34 @@
                   "summary": "Answer a comment publicly",
                   "value": {
                     "text": "Thanks! We bake it every morning at 8."
+                  }
+                },
+                "with_image": {
+                  "summary": "Answer with an image from the file library",
+                  "value": {
+                    "text": "Here it is in blue.",
+                    "files": [
+                      "665f1c2e8a4b2a0012345678"
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "The caption, as in the JSON body. It can be left out where the network's `text_required` is `false`."
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A file from the computer, which is not stored. What each network takes, by type and weight, is in `GET /social_reply_attachments`, under `comments`."
                   }
                 }
               }
@@ -7989,7 +8154,7 @@
           "messages"
         ],
         "summary": "Send a message",
-        "description": "Writes to the contact through the account's network.\n\n**Replying also marks the contact's messages as read on the network**, just before sending, so they see the blue ticks (WhatsApp) or \"Seen\" (Messenger, Instagram) and then your reply. If marking fails, the message is sent anyway.\n\nWhat is valid depends on `message_type` and on the network:\n\n• `simple_message` needs `text`, and it is validated against `characters` in `GET /social_limits`.\n• **WhatsApp only allows a free-form message inside 24 hours** of the contact's last message. Outside that window the only thing that goes through is a `template_message` with a pre-approved template, and anything else answers an error.\n• A `template_message` needs `message_options.template_name` and `template_language`, and, if the template's body has variables, `template_parameters` with their values in order (`{{1}}`, `{{2}}`...). That is what turns an approved template into an appointment reminder with the customer's name and time.\n• `file_message` needs at least one entry in `message_options.files` (an upload of this organization) or in `files_urls`.\n• Facebook and Instagram accept **one** file per message.\n• `quick_reply_message`, `button_message`, `elements_message` and `interactive_message` are Meta-only shapes and each one requires its own block inside `message_options`.\n\n**On the free plan** a message can only answer someone who has written to this account before, and it spends one of the client's replies of the month:\n\n• Writing first, or sending a `template_message`, answers error `516` with `data.reason`: `start_conversation` or `template`.\n• Past the monthly limit the answer is error `515`, with `used`, `limit` and `resets_at` in `data`.\n\nThe paid plans have neither of the two limits.",
+        "description": "Writes to the contact through the account's network.\n\n**Replying also marks the contact's messages as read on the network**, just before sending, so they see the blue ticks (WhatsApp) or \"Seen\" (Messenger, Instagram) and then your reply. If marking fails, the message is sent anyway.\n\nWhat is valid depends on `message_type` and on the network:\n\n• `simple_message` needs `text`, and it is validated against `characters` in `GET /social_limits`.\n• **WhatsApp only allows a free-form message inside 24 hours** of the contact's last message. Outside that window the only thing that goes through is a `template_message` with a pre-approved template, and anything else answers an error.\n• A `template_message` needs `message_options.template_name` and `template_language`, and, if the template's body has variables, `template_parameters` with their values in order (`{{1}}`, `{{2}}`...). That is what turns an approved template into an appointment reminder with the customer's name and time.\n• `file_message` carries one file, in one of two ways:\n  ◦ **from the file library**: one upload of this organization in `message_options.files` (JSON). An upload that does not exist or belongs to another organization answers error `806`, with `data.id_upload`, before anything reaches the network.\n  ◦ **from the computer**: the request is `multipart/form-data` with the file in the `file` field and `text` as another field (`message_type` is `file_message` if you leave it out). The file is not stored anywhere: it goes to the network and is gone. A HEIC photo goes out as JPEG. It counts toward the client's daily upload limit (error `815`, with `Retry-After`), which gives it back if the file did not reach the network. A PDF can only be sent this way, because the file library does not take PDF. A file in any field other than `file` answers `1500`.\n• `files_urls` is written by the network: whatever the request sends there is ignored. What went out is noted in the message's `files_urls`, and `GET .../messages/{id_message}/files/{index}` downloads it from the network, like a file that arrived.\n• What each network takes in a private message is in `GET /social_reply_attachments`, under `messages`, and the file is checked against it before anything is sent. A format or a weight the network does not take answers `1518` with `data.reason` (`type`, `size`, or `files_not_supported` on Bluesky, whose private messages are text only) and `data.id_upload` or, for a file from the computer, `data.name`. More than one file answers `1509` with `data.max_files`.\n• The text of a `file_message` is optional. On WhatsApp it is the file's caption, up to `caption_characters`. Messenger and Instagram do not join text and file in one message, so the text goes first as a message of its own, `messages` in the answer lists both, and it spends one reply of the month, not two. Text over its limit answers `1506` with `data.max`.\n• `quick_reply_message`, `button_message`, `elements_message` and `interactive_message` are Meta-only shapes and each one requires its own block inside `message_options`.\n\n**On the free plan** a message can only answer someone who has written to this account before, and it spends one of the client's replies of the month:\n\n• Writing first, or sending a `template_message`, answers error `516` with `data.reason`: `start_conversation` or `template`.\n• Past the monthly limit the answer is error `515`, with `used`, `limit` and `resets_at` in `data`.\n\nThe paid plans have neither of the two limits.",
         "operationId": "createMessage",
         "x-planvortex-identity": [
           "current_user",
@@ -8013,6 +8178,33 @@
               "schema": {
                 "$ref": "#/components/schemas/MessagesMessageInput"
               }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The file, from the computer. It is not stored. What each network takes, by type and weight, is in `GET /social_reply_attachments`."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Optional. On WhatsApp it is the caption; on Messenger and Instagram it goes first as a message of its own."
+                  },
+                  "message_type": {
+                    "type": "string",
+                    "enum": [
+                      "file_message"
+                    ],
+                    "default": "file_message",
+                    "description": "Only `file_message` carries a file. Any other value answers `1505`."
+                  }
+                }
+              }
             }
           }
         },
@@ -8025,11 +8217,20 @@
                   "type": "object",
                   "properties": {
                     "message": {
-                      "$ref": "#/components/schemas/Message"
+                      "$ref": "#/components/schemas/Message",
+                      "description": "The message you asked to send. If it did not go out, `message_errors` says why."
+                    },
+                    "messages": {
+                      "type": "array",
+                      "description": "Everything that was saved, in order. Usually one message. Two on Messenger and Instagram when a `file_message` carries text: the text first, as a `simple_message`, and then the file, which is also `message`. If the text went out and the file did not, the text is here and the file carries its `message_errors`.",
+                      "items": {
+                        "$ref": "#/components/schemas/Message"
+                      }
                     }
                   },
                   "required": [
-                    "message"
+                    "message",
+                    "messages"
                   ]
                 }
               }
@@ -10970,7 +11171,7 @@
             }
           },
           "400": {
-            "description": "The request failed. The body carries the PlanVortex error code in `code`:\n\n| Code | Meaning |\n| --- | --- |\n| `1101` | Invalid organization |\n| `924` | Max publication reached per month |\n| `918` | Publications must be attached to an account. Missing property: id_account |\n| `913` | Invalid publication type |\n| `914` | Invalid publication state |\n| `923` | Social network doesn't allow this publication type |\n| `700` | Account not connected, missing authorizations tokens |\n| `915` | You should write a text or, at least, upload some image or video |\n| `940` | X (Twitter) credits exhausted. Not enough monthly credits to publish this tweet. Response data: { used, limit }. |\n| `523` | Invalid application |",
+            "description": "The request failed. The body carries the PlanVortex error code in `code`:\n\n| Code | Meaning |\n| --- | --- |\n| `1101` | Invalid organization |\n| `806` | Invalid upload identifier. One of the `files` belongs to another organization, or is not an identifier at all; `data.id_upload` says which. Nothing is saved. An upload that no longer exists is not this error: see `files`. |\n| `924` | Max publication reached per month |\n| `918` | Publications must be attached to an account. Missing property: id_account |\n| `913` | Invalid publication type |\n| `914` | Invalid publication state |\n| `923` | Social network doesn't allow this publication type |\n| `700` | Account not connected, missing authorizations tokens |\n| `915` | You should write a text or, at least, upload some image or video |\n| `940` | X (Twitter) credits exhausted. Not enough monthly credits to publish this tweet. Response data: { used, limit }. |\n| `523` | Invalid application |",
             "content": {
               "application/json": {
                 "schema": {
@@ -11323,7 +11524,7 @@
             }
           },
           "400": {
-            "description": "The request failed. The body carries the PlanVortex error code in `code`:\n\n| Code | Meaning |\n| --- | --- |\n| `1101` | Invalid organization |\n| `917` | Publication doesn't exists |\n| `935` | Invalid publication |\n| `921` | Can't update a publication already sended, **or one the network is still processing** (state `publishing` with `pending_publish`; then `data.state` is `publishing`). Editing it would publish it twice. It can be edited again if it fails. |\n| `940` | X (Twitter) credits exhausted. Not enough monthly credits to publish this tweet (same link detection and 15/200 tariff as on create). Response data: { used, limit }. |\n| `523` | Invalid application |",
+            "description": "The request failed. The body carries the PlanVortex error code in `code`:\n\n| Code | Meaning |\n| --- | --- |\n| `1101` | Invalid organization |\n| `806` | Invalid upload identifier. One of the `files` this edit adds belongs to another organization, or is not an identifier at all; `data.id_upload` says which. The files the publication already had are not checked again. |\n| `917` | Publication doesn't exists |\n| `935` | Invalid publication |\n| `921` | Can't update a publication already sended, **or one the network is still processing** (state `publishing` with `pending_publish`; then `data.state` is `publishing`). Editing it would publish it twice. It can be edited again if it fails. |\n| `940` | X (Twitter) credits exhausted. Not enough monthly credits to publish this tweet (same link detection and 15/200 tariff as on create). Response data: { used, limit }. |\n| `523` | Invalid application |",
             "content": {
               "application/json": {
                 "schema": {
@@ -12386,7 +12587,7 @@
             }
           },
           "400": {
-            "description": "The request failed. The body carries the PlanVortex error code in `code`:\n\n| Code | Meaning |\n| --- | --- |\n| `1101` | Invalid organization |\n| `917` | Publication doesn't exists |\n| `935` | Invalid publication |\n| `921` | Can't update a publication already sended, **or one the network is still processing** (state `publishing` with `pending_publish`; then `data.state` is `publishing`). Editing it would publish it twice. It can be edited again if it fails. |\n| `940` | X (Twitter) credits exhausted. Not enough monthly credits to publish this tweet (same link detection and 15/200 tariff as on create). Response data: { used, limit }. |\n| `523` | Invalid application |",
+            "description": "The request failed. The body carries the PlanVortex error code in `code`:\n\n| Code | Meaning |\n| --- | --- |\n| `1101` | Invalid organization |\n| `806` | Invalid upload identifier. One of the `files` this edit adds belongs to another organization, or is not an identifier at all; `data.id_upload` says which. The files the publication already had are not checked again. |\n| `917` | Publication doesn't exists |\n| `935` | Invalid publication |\n| `921` | Can't update a publication already sended, **or one the network is still processing** (state `publishing` with `pending_publish`; then `data.state` is `publishing`). Editing it would publish it twice. It can be edited again if it fails. |\n| `940` | X (Twitter) credits exhausted. Not enough monthly credits to publish this tweet (same link detection and 15/200 tariff as on create). Response data: { used, limit }. |\n| `523` | Invalid application |",
             "content": {
               "application/json": {
                 "schema": {
@@ -15198,6 +15399,72 @@
           "text"
         ]
       },
+      "CatalogAttachmentType": {
+        "type": "object",
+        "description": "One kind of file a network accepts, with its formats and its weight limit.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video",
+              "document"
+            ],
+            "description": "How the file travels on the network. `document` is a PDF."
+          },
+          "mime_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The MIME types it accepts, ready for an `<input accept>`."
+          },
+          "max_size_mb": {
+            "type": "number",
+            "description": "The heaviest file of this kind the network takes, in MB (1 MB = 1,048,576 bytes)."
+          }
+        },
+        "required": [
+          "kind",
+          "mime_types",
+          "max_size_mb"
+        ]
+      },
+      "CatalogAttachments": {
+        "type": "object",
+        "description": "The files a network accepts in one place. An empty `types` means no files there.",
+        "properties": {
+          "types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogAttachmentType"
+            }
+          },
+          "max_files": {
+            "type": "integer",
+            "description": "How many files one send takes: 1 today, 0 where there are no files."
+          },
+          "text_with_file": {
+            "type": "boolean",
+            "description": "`true`: the text travels with the file, as its caption. `false`: the network does not join them, and the text goes first as a message of its own, with the usual text limit (`characters` in `GET /social_limits`)."
+          },
+          "caption_characters": {
+            "type": "integer",
+            "description": "The caption limit when `text_with_file` is `true`, in the units of `character_units` in `GET /social_limits`. 0 otherwise."
+          },
+          "text_required": {
+            "type": "boolean",
+            "description": "Whether a send WITH a file still needs text. `false`: the file can go on its own. `true` on LinkedIn, which takes no comment without text, and wherever there are no files."
+          }
+        },
+        "required": [
+          "types",
+          "max_files",
+          "text_with_file",
+          "caption_characters",
+          "text_required"
+        ]
+      },
       "CatalogCharacterUnit": {
         "type": "string",
         "enum": [
@@ -15323,6 +15590,22 @@
             "description": "Floor in the field's own units. Today only `from_text`: under 200 characters it is not an article, it is the theme, which is `prompt` and another field. Published for the same reason as `max` — without it your UI hardcodes the 200 and the user gets a 2116 AFTER pasting the text instead of while pasting it."
           }
         }
+      },
+      "CatalogReplyAttachments": {
+        "type": "object",
+        "description": "What a network accepts when you answer.",
+        "properties": {
+          "messages": {
+            "$ref": "#/components/schemas/CatalogAttachments"
+          },
+          "comments": {
+            "$ref": "#/components/schemas/CatalogAttachments"
+          }
+        },
+        "required": [
+          "messages",
+          "comments"
+        ]
       },
       "CatalogSocialLimits": {
         "type": "object",
@@ -18209,7 +18492,7 @@
         "description": "Everything a message can carry besides its text. Which block is required depends on `message_type`.",
         "properties": {
           "files": {
-            "description": "The uploads attached to the message. **Populated** wherever the message itself is: the messages list and webhook deliveries carry whole uploads, everything else carries their identifiers. Handle both.",
+            "description": "The uploads attached to the message. To send a `file_message` from the file library, one upload id of this organization (a file from the computer is sent as multipart and is not here). **Populated** wherever the message itself is: the messages list and webhook deliveries carry whole uploads, everything else carries their identifiers. Handle both. A file sent from the library is also in `files_urls`: show it from here while it exists, and from the network once it has expired or been deleted.",
             "type": "array",
             "items": {
               "oneOf": [
@@ -18224,7 +18507,7 @@
           },
           "files_urls": {
             "type": "array",
-            "description": "Files that arrived with the message from the network. PlanVortex does not store them: they live on the network (see `SocialFileUrl`). On WhatsApp every file is here, photos and videos included, and none has a `url`.",
+            "description": "The files that live on the network (see `SocialFileUrl`): those that arrived with the message and, for a message you sent, the one that went out, so it can be downloaded from the network like any other. PlanVortex does not store them. On WhatsApp every file is here, photos and videos included, and none has a `url`. Only the network writes this list: what a request sends here is ignored.",
             "items": {
               "$ref": "#/components/schemas/SocialFileUrl"
             }
@@ -18402,7 +18685,7 @@
           },
           "text": {
             "type": "string",
-            "description": "Required for the text-based types. Validated against `characters` in `GET /social_limits`."
+            "description": "Required for the text-based types. Validated against `characters` in `GET /social_limits`.\n\nOptional in a `file_message`: on WhatsApp it is the file's caption (`caption_characters` in `GET /social_reply_attachments`), and on Messenger and Instagram it goes first as a message of its own."
           },
           "message_options": {
             "$ref": "#/components/schemas/MessageOptions"
@@ -19819,7 +20102,7 @@
           },
           "files": {
             "type": "array",
-            "description": "Identifiers of uploads previously created through the uploads endpoints, attached to this publication. An identifier that does not exist any more leaves it in state `withErrors` with `publication_errors[].code = 2509`, unless it is a `draft`: files that go unused for a while are deleted (see `cleanup_date` in the file listing).\n\n**On Slack the files travel inside the message**, not as publications of their own: up to 10 attachments counting images and videos together (`publication_errors[].code = 982` over it), each one under the `max_file_size_mb.slack` ceiling (code 983), and anything the upload itself refuses comes back as code 986.\n\n**On Pinterest a pin is an image or a video, never text alone** (code 922 with neither), and it is of one kind only: two to five images make a carousel — outside that range, code 990 — images and videos are not mixed and there is no more than one video (code 916). The weight ceilings are two orders of magnitude apart, so `max_file_size_mb.pinterest` is the **image** one (~20 MB) while a video is allowed far more; over either, code 996 with `data.max_mb`.",
+            "description": "Identifiers of uploads previously created through the uploads endpoints, attached to this publication. They have to be uploads of this organization: one of another organization answers error `806`. An identifier that does not exist any more leaves it in state `withErrors` with `publication_errors[].code = 2509`, unless it is a `draft`: files that go unused for a while are deleted (see `cleanup_date` in the file listing).\n\n**On Slack the files travel inside the message**, not as publications of their own: up to 10 attachments counting images and videos together (`publication_errors[].code = 982` over it), each one under the `max_file_size_mb.slack` ceiling (code 983), and anything the upload itself refuses comes back as code 986.\n\n**On Pinterest a pin is an image or a video, never text alone** (code 922 with neither), and it is of one kind only: two to five images make a carousel — outside that range, code 990 — images and videos are not mixed and there is no more than one video (code 916). The weight ceilings are two orders of magnitude apart, so `max_file_size_mb.pinterest` is the **image** one (~20 MB) while a video is allowed far more; over either, code 996 with `data.max_mb`.",
             "items": {
               "type": "string"
             }

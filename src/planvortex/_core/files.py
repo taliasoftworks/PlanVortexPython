@@ -43,9 +43,11 @@ FileSource = Union[str, "os.PathLike[str]", bytes, bytearray, IO[bytes], Iterabl
 # cualquier otro llega como "no se subio ningun fichero".
 FIELD_NAME = "file"
 
-# Extension -> MIME, solo de lo que el servidor acepta en la puerta (`ALLOWED_FILES_FORMATS`).
-# `heic`/`heif` entran y se convierten a JPEG durante la ingesta, asi que se mandan tal cual: es el
-# servidor quien los convierte, no la libreria.
+# Extension -> MIME, solo de lo que el servidor acepta en alguna de sus dos puertas: la biblioteca
+# (`ALLOWED_FILES_FORMATS`) y un archivo que se manda por un chat o en una respuesta sin guardarse
+# (lo que declara `GET /social_reply_attachments`, que suma el PDF y el 3GPP de WhatsApp). Cual entra
+# donde lo decide el servidor: un PDF subido a la biblioteca es un 805. `heic`/`heif` entran y se
+# convierten a JPEG, asi que se mandan tal cual: es el servidor quien los convierte, no la libreria.
 MIME_BY_EXTENSION: dict[str, str] = {
     "jpg": "image/jpeg",
     "jpeg": "image/jpeg",
@@ -54,6 +56,8 @@ MIME_BY_EXTENSION: dict[str, str] = {
     "heic": "image/heic",
     "heif": "image/heif",
     "mp4": "video/mp4",
+    "3gp": "video/3gpp",
+    "pdf": "application/pdf",
 }
 
 
@@ -68,6 +72,22 @@ class UploadPart:
     #: ``False`` when the bytes cannot be sent a second time. The transport then refuses to repeat
     #: this request under any circumstance.
     repeatable: bool
+
+
+def require_one_attachment(file: object, id_upload: object) -> None:
+    """A message or a reply carries ONE file: from the library (``id_upload``) or from disk
+    (``file``), never both and never neither.
+
+    The signature cannot say "exactly one of two keyword arguments", so it is checked here, before
+    anything leaves: with both, one of them would win in silence.
+    """
+    if file is not None and id_upload is not None:
+        raise PlanVortexConfigError("A send carries one file: pass id_upload or file, not both.")
+    if file is None and id_upload is None:
+        raise PlanVortexConfigError(
+            "The file is missing: pass id_upload (from the library) or file (a path, bytes, an open "
+            "binary file or an iterable of bytes)."
+        )
 
 
 def guess_content_type(filename: str) -> str | None:

@@ -124,6 +124,13 @@ TABLA: tuple[tuple[Any, str, str, str, tuple[str, ...]], ...] = (
         (),
     ),
     (
+        _shapes.SentMessages,
+        "/organizations/{id_organization}/accounts/{id_account}/messages/{id_contact}",
+        "post",
+        "response",
+        (),
+    ),
+    (
         _shapes.IntegrationUpdate,
         "/organizations/{id_organization}/integrations/{id_integration}",
         "put",

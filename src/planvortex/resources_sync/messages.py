@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import datetime
+from typing import Any
 
-from planvortex._core.pagination import Page, PageParams
+from planvortex._core.files import FileSource, require_one_attachment, upload_part
+from planvortex._core.pagination import Page, PageParams, unwrap_one
 from planvortex._core.transport import DownloadedFile
 from planvortex.resources_sync.base import Resource, file_index, require_id
 from planvortex.types import (
@@ -21,6 +23,7 @@ from planvortex.types import (
     Message,
     MessageInput,
     MessageTemplate,
+    SentMessages,
 )
 
 
@@ -199,8 +202,10 @@ class MessagesResource(Resource):
         ``metaQuickReplies``). The text is validated against ``characters`` in
         ``pv.catalog.social_limits()``, which is the CHAT's limit and not a publication's.
 
-        On Facebook and Instagram only **one** attachment per message is accepted (error 1509), and on
-        WhatsApp outside the 24-hour window only a template is.
+        A ``file_message`` carries **one** file from the library in ``message_options["files"]`` (two are
+        a 1509); for that, and to send one without storing it, there is :meth:`send_file`, which also
+        returns the two messages of Messenger and Instagram. On WhatsApp, outside the 24-hour window,
+        only a template is accepted.
 
         **Replying marks the contact's messages as read on the network**, just before sending, like
         :meth:`mark_conversation_read`: they see the blue ticks and then your reply. If that fails,
@@ -249,6 +254,80 @@ class MessagesResource(Resource):
             timeout=timeout,
         )
         return mensaje
+
+    def send_file(
+        self,
+        id_organization: str,
+        id_account: str,
+        id_contact: str,
+        file: FileSource | None = None,
+        *,
+        id_upload: str | None = None,
+        text: str | None = None,
+        filename: str | None = None,
+        content_type: str | None = None,
+        timeout: float | None = None,
+    ) -> SentMessages:
+        """Send a file to a contact, with a text if you like: a photo, a video or a PDF.
+
+        The file comes from the library (``id_upload``) or is uploaded in the same call (``file``: a
+        path, ``bytes``, an open binary file or an iterable of ``bytes``), and then **it is not
+        stored**: it goes to the network and is gone, although it counts toward the day's upload limit
+        (815, given back if the file did not reach the network). A PDF can only be sent that way,
+        because the library does not keep PDFs, and a HEIC photo from an iPhone goes out as JPEG.
+
+        Today Messenger, Instagram and WhatsApp take files. What each one accepts, by type and weight,
+        is under ``messages`` in ``pv.catalog.social_reply_attachments()``, and the server checks it
+        before calling the network: what does not fit is a 1518 with ``data["reason"]`` (``type``,
+        ``size`` or ``files_not_supported``, which is what Bluesky answers). An ``id_upload`` from
+        another organization is an 806.
+
+        **The text depends on the network.** On WhatsApp it is the caption, up to
+        ``caption_characters``. Messenger and Instagram do not join text and file: the text goes first
+        as a message of its own, which is why ``messages`` comes back with both (see
+        ``SentMessages``). It counts as one reply of the month, not two. What went out stays in
+        ``message_options["files_urls"]`` and is downloaded from the network with
+        :meth:`download_file`, like one that arrived.
+
+        .. code-block:: python
+
+            # from the library
+            pv.messages.send_file(org_id, account_id, contact_id, id_upload=upload_id, text="Today's menu")
+            # from disk, not stored
+            sent = pv.messages.send_file(
+                org_id, account_id, contact_id, "./quote.pdf", text="Here is your quote"
+            )
+
+        A server older than December 2026 does not take the file uploaded in the call; with one from
+        the library, ``messages`` comes back with ``message`` alone.
+        """
+        require_one_attachment(file, id_upload)
+        ruta = self._thread_path(id_organization, id_account, id_contact)
+        respuesta: Any
+        if id_upload is not None:
+            cuerpo: dict[str, Any] = {"message_type": "file_message"}
+            if text is not None:
+                cuerpo["text"] = text
+            cuerpo["message_options"] = {"files": [require_id(id_upload, "id_upload")]}
+            respuesta = self._post(ruta, cuerpo, timeout=timeout)
+        else:
+            assert file is not None  # lo garantiza require_one_attachment
+            campos = {"message_type": "file_message"}
+            if text is not None:
+                campos["text"] = text
+            with upload_part(file, filename=filename, content_type=content_type) as parte:
+                respuesta = self._post(
+                    ruta,
+                    files=parte.files,
+                    data=campos,
+                    rewind=parte.rewind,
+                    repeatable=parte.repeatable,
+                    timeout=timeout,
+                )
+
+        mensaje: Message = unwrap_one(respuesta, "message")
+        todos = respuesta.get("messages") if isinstance(respuesta, dict) else None
+        return {"message": mensaje, "messages": todos if isinstance(todos, list) else [mensaje]}
 
     def mark_conversation_read(
         self, id_organization: str, id_account: str, id_contact: str, *, timeout: float | None = None

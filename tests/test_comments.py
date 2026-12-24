@@ -14,10 +14,12 @@ Lo que se fija aqui, que es lo que se rompe solo:
 
 from __future__ import annotations
 
+import pytest
 from pytest_httpx2 import HTTPXMock
 
+from planvortex import PlanVortexConfigError
 from tests.conftest import BASE_URL, ClienteDePrueba
-from tests.contrato import cuerpo, peticiones, query, ruta, unica
+from tests.contrato import cuerpo, partes_multipart, peticiones, query, ruta, unica
 
 ORG = f"{BASE_URL}/organizations/org1"
 COMENTARIO = {
@@ -225,3 +227,49 @@ def test_el_archivo_de_un_comentario_llega_en_bytes(cliente: ClienteDePrueba, ht
     assert archivo.data == b"\xff\xd8\xff"
     assert archivo.content_type == "image/jpeg"
     assert archivo.disposition == "inline"
+
+
+# Responder con un archivo (fase 44 del servidor): de la biblioteca en JSON, con `files` al nivel del
+# cuerpo (no en `message_options`, que es de los mensajes), y del disco en multipart. Sin texto no se
+# manda `text`: con archivo puede faltar.
+RESPUESTA = {
+    "comment": {**COMENTARIO, "replied": True, "read": True, "our_reply_external_id": "ig_9"},
+    "reply": {"text": "", "author": {"is_own": True}},
+    "credits_consumed": 0,
+}
+
+
+def test_responder_con_un_archivo_de_la_biblioteca(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=f"{ORG}/comments/com1/reply", method="POST", json=RESPUESTA)
+
+    resultado = cliente.esperar(
+        cliente.pv.comments.reply_with_file("org1", "com1", id_upload="up1", text="Aqui la tienes en azul")
+    )
+
+    assert cuerpo(unica(httpx_mock)) == {"text": "Aqui la tienes en azul", "files": ["up1"]}
+    assert resultado["comment"]["replied"] is True
+
+
+def test_responder_con_un_archivo_del_disco(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=f"{ORG}/comments/com1/reply", method="POST", json=RESPUESTA)
+    httpx_mock.add_response(url=f"{ORG}/comments/com1/reply", method="POST", json=RESPUESTA)
+
+    cliente.esperar(cliente.pv.comments.reply_with_file("org1", "com1", b"\x89PNG", filename="azul.png"))
+    cliente.esperar(
+        cliente.pv.comments.reply_with_file(
+            "org1", "com1", b"\xff\xd8\xff", filename="azul.jpg", text="En azul"
+        )
+    )
+
+    sin_texto, con_texto = (partes_multipart(peticion) for peticion in peticiones(httpx_mock))
+    assert sin_texto["file"] == b"\x89PNG"
+    assert b"image/png" in sin_texto["file:headers"]
+    assert "text" not in sin_texto
+    assert con_texto["text"] == b"En azul"
+
+
+def test_responder_sin_archivo_no_sale(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    with pytest.raises(PlanVortexConfigError, match="missing"):
+        cliente.esperar(cliente.pv.comments.reply_with_file("org1", "com1", text="hola"))
+
+    assert peticiones(httpx_mock) == []

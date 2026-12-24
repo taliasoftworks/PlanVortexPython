@@ -6,6 +6,34 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-23
+
+A private message and a reply to a comment can carry a file.
+
+### Added
+
+- `pv.messages.send_file()`: a photo, a video or a PDF to a contact, from the library (`id_upload=`) or
+  from disk (a path, `bytes`, an open binary file or an iterable of `bytes`), which is not stored. It
+  returns `SentMessages`: `message`, the file's, and `messages`, everything that was saved. On
+  Messenger and Instagram, with text, that is two, because the network sends the text first as a
+  message of its own.
+- `pv.comments.reply_with_file()`: a public reply with an image or a video, from the library or from
+  disk. With a file the text is its caption and can be left out on every network but LinkedIn.
+- `pv.catalog.social_reply_attachments()` (`GET /social_reply_attachments`, cached): what each network
+  takes in a private message and in a reply to a comment, by type and weight, and what happens to the
+  text. Types `ReplyAttachments`, `Attachments` and `AttachmentType`.
+- `guess_content_type` knows `.pdf` and `.3gp`.
+
+### Changed
+
+- The OpenAPI copy and the generated types are up to date with the server: the 1518 (a file the network
+  does not take), the 1509 with `data["max_files"]`, the 806 of an upload from another organization,
+  and `files_urls` on what you send.
+- `pv.messages.send()` no longer says that only Facebook and Instagram take one file: every network
+  takes one.
+- Error 1518 (a file the network does not take there) is a `MessagingError`. Before, it fell outside every
+  family.
+
 ## [0.30.0] - 2026-12-22
 
 The comment and message inboxes work on the free plan, with a monthly number of replies.

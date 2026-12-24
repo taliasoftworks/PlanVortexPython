@@ -242,6 +242,28 @@ authorization of the account (personal or Business) that TikTok sends back to th
 the API cannot do it. Until then that account raises error 2600, and
 `account["extra_data"]["tiktok_business"]["comments"]` says whether they are on.
 
+A private message can carry a photo, a video or a PDF, and a reply to a comment an image or a video,
+on the networks that take them: today Messenger, Instagram and WhatsApp in private, and Facebook,
+Threads, LinkedIn, Bluesky, Discord, Telegram and X in replies. The file comes from the library, by its
+id, or straight from disk, and then **it is not stored**: it goes to the network and is gone, although
+it counts toward the day's upload limit (815). A PDF can only go that way, because the library does not
+keep PDFs.
+
+```python
+# from disk, not stored
+sent = pv.messages.send_file(org_id, account_id, contact_id, "./quote.pdf", text="Here is your quote")
+sent["messages"]  # two on Messenger and Instagram: the text goes first, as a message of its own
+
+# from the library
+pv.comments.reply_with_file(org_id, comment_id, id_upload=upload_id, text="Here it is in blue")
+```
+
+What each network takes, by type and by weight, is in `pv.catalog.social_reply_attachments()`, under
+`messages` and `comments`, and the server checks the file against it before anything is sent or
+spent: a format or a weight that does not fit raises error 1518 with `data["reason"]`. On WhatsApp the
+text is the caption; in a reply to a comment it is the caption too and can be left out everywhere but
+LinkedIn (`text_required`).
+
 A photo, a voice note or a document in a private message, and a photo or a sticker in a comment,
 **are not stored by PlanVortex**: they stay on the network, and `files_urls` says where each one is.
 When an entry has a `url`, load it directly. When it has none (every WhatsApp and Telegram file, a
@@ -338,7 +360,7 @@ memorising numbers:
 | 1100-1111 | `organization` | `OrganizationError` |
 | 1200-1207 | `role` | `PlanVortexError` |
 | 1300-1311, 1400-1408 | `plan_limit` | `PlanLimitError` |
-| 1500-1517 | `messaging` | `MessagingError` |
+| 1500-1518 | `messaging` | `MessagingError` |
 | 1600-1601 | `contact` | `ContactError` |
 | 1900-1906 | `payment` | `PlanVortexError` |
 | 2000-2099 | `product` | `ProductError` |

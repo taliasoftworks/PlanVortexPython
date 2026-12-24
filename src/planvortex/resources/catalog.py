@@ -32,6 +32,7 @@ from planvortex.types import (
     AspectRatios,
     CommentActions,
     PlannerTemplate,
+    ReplyAttachments,
     SocialCapabilities,
     SocialLimits,
     SocialNetwork,
@@ -93,6 +94,32 @@ class AsyncCatalogResource(AsyncResource):
         """
         matriz: dict[str, CommentActions] = await self._cached("/social_comment_actions", timeout=timeout)
         return matriz
+
+    async def social_reply_attachments(self, *, timeout: float | None = None) -> dict[str, ReplyAttachments]:
+        """What files each network takes when you answer: in a private message (``messages``) and in
+        a reply to a comment (``comments``), with their formats, their weight limit, how many go in one
+        send and what happens to the text.
+
+        It is what the server checks before it calls the network — a format or a weight the network
+        does not take is a 1518 with ``data["reason"]`` — which is why it is asked for and not copied.
+        Today there are files in the private messages of Messenger, Instagram and WhatsApp (PDF too,
+        but only uploaded in the same call, because the library does not keep PDFs) and in the replies
+        of Facebook, Threads, LinkedIn, Bluesky, Discord, Telegram and X. Where no file goes,
+        ``types`` comes back empty.
+
+        It is published apart from :meth:`social_capabilities` for the same reason as
+        :meth:`social_comment_actions`: it is an object per network, not a boolean. A server older
+        than December 2026 does not have the route (404).
+
+        .. code-block:: python
+
+            whatsapp = (await pv.catalog.social_reply_attachments())["whatsapp"]["messages"]
+            accept = ",".join(mime for kind in whatsapp["types"] for mime in kind["mime_types"])
+        """
+        declaracion: dict[str, ReplyAttachments] = await self._cached(
+            "/social_reply_attachments", timeout=timeout
+        )
+        return declaracion
 
     async def social_limits(self, *, timeout: float | None = None) -> SocialLimits:
         """The caps of each network, the ones the server validates against.

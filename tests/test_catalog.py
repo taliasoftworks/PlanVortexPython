@@ -226,3 +226,35 @@ def test_el_catalogo_es_el_mismo_objeto_en_toda_la_instancia(cliente: ClienteDeP
     """Si fuera una propiedad que construye el recurso al vuelo, la cache no cachearia nada."""
     primero: Any = cliente.pv.catalog
     assert primero is cliente.pv.catalog
+
+
+def test_los_adjuntos_de_cada_red_van_por_su_ruta_y_se_cachean(
+    cliente: ClienteDePrueba, httpx_mock: HTTPXMock
+) -> None:
+    """Fase 44 del servidor: lo que admite cada red al contestar, con `messages` y `comments`."""
+    declaracion = {
+        "whatsapp": {
+            "messages": {
+                "types": [{"kind": "document", "mime_types": ["application/pdf"], "max_size_mb": 100}],
+                "max_files": 1,
+                "text_with_file": True,
+                "caption_characters": 1024,
+                "text_required": False,
+            },
+            "comments": {
+                "types": [],
+                "max_files": 0,
+                "text_with_file": False,
+                "caption_characters": 0,
+                "text_required": True,
+            },
+        }
+    }
+    httpx_mock.add_response(url=f"{BASE_URL}/social_reply_attachments", json=declaracion)
+
+    primera = cliente.esperar(cliente.pv.catalog.social_reply_attachments())
+    segunda = cliente.esperar(cliente.pv.catalog.social_reply_attachments())
+
+    assert primera == segunda == declaracion
+    assert primera["whatsapp"]["messages"]["types"][0]["kind"] == "document"
+    assert len(peticiones(httpx_mock)) == 1

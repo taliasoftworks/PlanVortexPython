@@ -60,8 +60,9 @@ PLANVORTEX_ERROR_RANGES: tuple[ErrorRange, ...] = (
     # y Meta rechazandola al crearla. Nacieron por encima del techo, la cuarta vez que pasa. 1515 y
     # 1516 son los archivos que llegan de la red: 1515 = la red ya no lo tiene (tambien en un
     # comentario), 1516 = ese mensaje o esa posicion no existen. 1517 = ese audio o video no se pudo
-    # convertir con `playable` (el original sigue ahi sin el parametro): la quinta vez.
-    ErrorRange(1500, 1517, "messaging"),
+    # convertir con `playable` (el original sigue ahi sin el parametro): la quinta vez. 1518 = la red
+    # no admite ese archivo ahi (tipo, peso, o ninguno), en un mensaje o en una respuesta: la sexta.
+    ErrorRange(1500, 1518, "messaging"),
     ErrorRange(1600, 1601, "contact"),
     ErrorRange(1900, 1906, "payment"),
     ErrorRange(2000, 2099, "product"),
@@ -195,7 +196,7 @@ class PlanLimitError(PlanVortexError):
 
 
 class MessagingError(PlanVortexError):
-    """1500-1517 — conversations, messages, templates and their files."""
+    """1500-1518 — conversations, messages, templates and their files."""
 
 
 class ContactError(PlanVortexError):

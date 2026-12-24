@@ -13,12 +13,15 @@ Lo que se fija aqui:
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
+import pytest
 from pytest_httpx2 import HTTPXMock
 
+from planvortex import PlanVortexConfigError
 from tests.conftest import BASE_URL, ClienteDePrueba
-from tests.contrato import cuerpo, peticiones, query, ruta, unica
+from tests.contrato import cuerpo, partes_multipart, peticiones, query, ruta, unica
 
 ORG = f"{BASE_URL}/organizations/org1"
 CUENTA = f"{ORG}/accounts/acc1"
@@ -290,4 +293,79 @@ def test_una_posicion_que_no_es_un_entero_no_sale_a_la_red(
         except TypeError:
             continue
         raise AssertionError(f"{malo!r} tenia que dar TypeError")
+    assert peticiones(httpx_mock) == []
+
+
+# Un archivo en un mensaje (fase 44 del servidor). De la biblioteca va en JSON, con el id dentro de
+# `message_options.files`; del disco va en multipart, con el archivo en `file` y el texto y el tipo
+# como campos. Y vuelven los DOS mensajes de Messenger e Instagram.
+TEXTO = {**MENSAJE, "_id": "msg-texto"}
+ARCHIVO_ENVIADO = {**MENSAJE, "_id": "msg-archivo", "message_type": "file_message"}
+
+
+def test_un_archivo_de_la_biblioteca_va_en_json(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(
+        url=f"{CUENTA}/messages/con1",
+        method="POST",
+        json={"message": ARCHIVO_ENVIADO, "messages": [ARCHIVO_ENVIADO]},
+    )
+
+    enviado = cliente.esperar(
+        cliente.pv.messages.send_file("org1", "acc1", "con1", id_upload="up1", text="La carta de hoy")
+    )
+
+    assert cuerpo(unica(httpx_mock)) == {
+        "message_type": "file_message",
+        "text": "La carta de hoy",
+        "message_options": {"files": ["up1"]},
+    }
+    assert enviado == {"message": ARCHIVO_ENVIADO, "messages": [ARCHIVO_ENVIADO]}
+
+
+def test_un_pdf_del_disco_va_en_multipart_y_vuelven_los_dos_mensajes(
+    cliente: ClienteDePrueba, httpx_mock: HTTPXMock, tmp_path: Path
+) -> None:
+    httpx_mock.add_response(
+        url=f"{CUENTA}/messages/con1",
+        method="POST",
+        json={"message": ARCHIVO_ENVIADO, "messages": [TEXTO, ARCHIVO_ENVIADO]},
+    )
+    presupuesto = tmp_path / "presupuesto.pdf"
+    presupuesto.write_bytes(b"%PDF-1.4 %%EOF")
+
+    enviado = cliente.esperar(
+        cliente.pv.messages.send_file("org1", "acc1", "con1", presupuesto, text="Aqui tienes el presupuesto")
+    )
+
+    partes = partes_multipart(unica(httpx_mock))
+    assert partes["file"] == b"%PDF-1.4 %%EOF"
+    assert b'filename="presupuesto.pdf"' in partes["file:headers"]
+    assert b"application/pdf" in partes["file:headers"]
+    assert partes["message_type"] == b"file_message"
+    assert partes["text"] == b"Aqui tienes el presupuesto"
+    # Messenger e Instagram: el texto salio antes, como mensaje propio
+    assert [m["_id"] for m in enviado["messages"]] == ["msg-texto", "msg-archivo"]
+    assert enviado["message"]["_id"] == "msg-archivo"
+
+
+def test_sin_texto_no_viaja_el_campo(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=f"{CUENTA}/messages/con1", method="POST", json={"message": ARCHIVO_ENVIADO})
+
+    enviado = cliente.esperar(
+        cliente.pv.messages.send_file("org1", "acc1", "con1", b"\xff\xd8\xff", filename="foto.jpg")
+    )
+
+    partes = partes_multipart(unica(httpx_mock))
+    assert "text" not in partes
+    assert b"image/jpeg" in partes["file:headers"]
+    # Un servidor que no manda `messages`: es el del archivo, no un KeyError
+    assert enviado["messages"] == [ARCHIVO_ENVIADO]
+
+
+def test_un_archivo_y_solo_uno(cliente: ClienteDePrueba, httpx_mock: HTTPXMock) -> None:
+    with pytest.raises(PlanVortexConfigError, match="not both"):
+        cliente.esperar(cliente.pv.messages.send_file("org1", "acc1", "con1", b"x", id_upload="up1"))
+    with pytest.raises(PlanVortexConfigError, match="missing"):
+        cliente.esperar(cliente.pv.messages.send_file("org1", "acc1", "con1", text="hola"))
+
     assert peticiones(httpx_mock) == []

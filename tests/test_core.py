@@ -391,7 +391,10 @@ def test_cada_rango_del_catalogo_cae_en_su_clase() -> None:
     # 1517: un audio o un video que no se pudo convertir para el navegador (`playable`). Sigue
     # siendo del mensaje o del comentario, y el original se baja igual sin el parametro.
     assert error_class_for_code(1517).__name__ == "MessagingError"
-    assert error_class_for_code(1518) is not error_class_for_code(1517)
+    # 1518: un archivo que la red no admite ahi (fase 44 del servidor), en un mensaje o en una
+    # respuesta a un comentario, con `data["reason"]`.
+    assert error_class_for_code(1518).__name__ == "MessagingError"
+    assert error_class_for_code(1519) is not error_class_for_code(1518)
     assert error_class_for_code(2602).__name__ == "PublicationError"
     # Los siete de las plantillas del planificador. No hay nada que registrar para que caigan aqui:
     # entran por el rango 2100-2199, y eso es justo lo que hay que comprobar en vez de suponerlo.

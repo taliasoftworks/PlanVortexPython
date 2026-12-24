@@ -141,7 +141,10 @@ def test_lo_que_no_es_un_fichero_se_dice_claro() -> None:
 def test_heic_entra_por_la_puerta_aunque_no_salga_nunca() -> None:
     """El servidor lo convierte a JPEG durante la ingesta: la libreria lo manda tal cual."""
     assert guess_content_type("foto.HEIC") == "image/heic"
-    assert set(MIME_BY_EXTENSION) == {"jpg", "jpeg", "png", "gif", "heic", "heif", "mp4"}
+    # El PDF y el 3GPP no entran en la biblioteca, pero si en un mensaje privado subido en la llamada
+    # (`messages.send_file`): sin ellos aqui, un presupuesto en PDF pediria content_type a mano.
+    assert set(MIME_BY_EXTENSION) == {"jpg", "jpeg", "png", "gif", "heic", "heif", "mp4", "3gp", "pdf"}
+    assert guess_content_type("presupuesto.PDF") == "application/pdf"
 
 
 def test_el_campo_se_llama_file_y_no_es_negociable() -> None:

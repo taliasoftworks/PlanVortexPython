@@ -326,6 +326,30 @@ Published separately from :data:`SocialCapabilities` and on purpose: knowing tha
 comments says nothing about whether you may hide one or delete somebody else's.
 """
 
+AttachmentType: TypeAlias = _models.CatalogAttachmentType
+"""One kind of file a network takes when you answer: ``kind`` (``image``, ``video`` or
+``document``, which is a PDF), its formats in ``mime_types`` and its weight limit in
+``max_size_mb`` (1 MB = 1,048,576 bytes)."""
+
+Attachments: TypeAlias = _models.CatalogAttachments
+"""What a network takes in ONE place: a private message or a reply to a comment.
+
+- An empty ``types`` means no files there (Bluesky's private messages, Instagram's replies).
+- ``max_files`` is how many go in one send: 1 today, 0 where there are none.
+- ``text_with_file`` says whether the text travels with the file, as its caption, counted against
+  ``caption_characters``. When it is ``False`` (Messenger, Instagram) the network does not join
+  them: the text goes first as a message of its own, with the usual limit.
+- ``text_required`` says whether a send WITH a file still needs text. Only LinkedIn, in replies;
+  where there are no files it is ``True``.
+
+It is what the server checks before calling the network (error 1518), so it is not copied: ask for
+it with ``pv.catalog.social_reply_attachments()``.
+"""
+
+ReplyAttachments: TypeAlias = _models.CatalogReplyAttachments
+"""What a network takes when you answer: in a private message (``messages``) and in a reply to a
+comment (``comments``)."""
+
 # =================================================================================================
 # Cliente, organizacion y plan
 # =================================================================================================
@@ -864,6 +888,11 @@ MessageInput: TypeAlias = _models.MessagesMessageInput
 from here**: both need the identifier of what they answer and the endpoint does not read it from
 the body, so the message would leave with no recipient.
 """
+
+SentMessages: TypeAlias = _shapes.SentMessages
+"""What sending a message with a file leaves (``messages.send_file()``): ``message``, the file's,
+and ``messages``, everything that was saved. **On Messenger and Instagram, with text, that is two**,
+because the network sends the text first as a message of its own."""
 
 MessageTemplate: TypeAlias = dict[str, object]
 """A message template, **in the network's own format**: Meta's ``name``, ``status``, ``components``
@@ -1434,6 +1463,8 @@ __all__ = [
     "AiPlanState",
     "AiSettings",
     "AspectRatios",
+    "AttachmentType",
+    "Attachments",
     "BulkDeleteInput",
     "BulkDeleteResult",
     "CharacterUnit",
@@ -1536,7 +1567,9 @@ __all__ = [
     "PublishSettings",
     "PublishableNetwork",
     "RedirectAuthorization",
+    "ReplyAttachments",
     "RssConfig",
+    "SentMessages",
     "SocialAuthorizationMethod",
     "SocialCapabilities",
     "SocialCredentials",

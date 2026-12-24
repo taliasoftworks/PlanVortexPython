@@ -30,6 +30,7 @@ from planvortex._generated.models import (
     ClientsClient,
     DailyUpload,
     DashboardPublicationsSummary,
+    Message,
     MonthlyReplies,
     Organization,
     PlanData,
@@ -544,6 +545,21 @@ class CommentReplyResult(TypedDict):
     """X credits this reply spent — 15, or 200 with a link in the text. ``0`` everywhere else."""
 
 
+class SentMessages(TypedDict):
+    """What sending a message with a file leaves behind (``messages.send_file()``).
+
+    ``message`` is the file's, the one that was asked for: when it did not go out,
+    ``message_errors`` says why. ``messages`` is everything that was saved, in order, and is
+    nearly always that one alone. **On Messenger and Instagram, with text, it is two**: the network
+    does not join text and file, so the text goes first as a ``simple_message`` of its own. It
+    spends one reply of the month, not two. If the text went out and the file did not, the text is
+    here and the file carries its error.
+    """
+
+    message: Message
+    messages: list[Message]
+
+
 # =================================================================================================
 # Integraciones
 # =================================================================================================
@@ -651,6 +667,7 @@ __all__ = [
     "PublicationsSummaryResult",
     "PublishableNetwork",
     "RedirectAuthorization",
+    "SentMessages",
     "TelegramBotAuthorization",
     "TopPublicationsResult",
     "UploadUpdate",
